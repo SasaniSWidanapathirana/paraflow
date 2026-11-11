@@ -73,7 +73,7 @@ require __DIR__ . '/../components/layout_start.php';
             <?php foreach ($users as $u): ?>
                 <tr data-role="<?= e($u['role_name']) ?>" data-code="<?= e($u['employee_code']) ?>" data-name="<?= e($u['full_name']) ?>" data-dept="<?= e($u['department_name']) ?>">
                     <td class="ref"><?= e($u['employee_code']) ?></td>
-                    <td><span style="display:inline-flex;align-items:center;gap:8px"><?= avatar_html($u) ?><?= e($u['full_name']) ?></span></td>
+                    <td><span class="name-cell"><?= avatar_html($u) ?><span class="name-cell__text"><?= e($u['full_name']) ?></span></span></td>
                     <td><?= e($u['email']) ?></td>
                     <td><span class="pill"><?= e($u['role_name']) ?></span></td>
                     <td><?= e($u['department_name']) ?></td>
@@ -99,7 +99,7 @@ require __DIR__ . '/../components/layout_start.php';
     <div class="panel-head">Departments</div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Department</th><th class="num">Users</th><th>Department Head</th></tr></thead>
+            <thead><tr><th>Department</th><th class="num">Users</th><th>Head of Operations</th></tr></thead>
             <tbody>
             <?php foreach ($departments as $d):
                 $heads = array_filter($users, fn($u) => (int)$u['department_id'] === (int)$d['department_id'] && (int)$u['role_id'] === ROLE_HEAD); ?>

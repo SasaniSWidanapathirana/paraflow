@@ -17,7 +17,7 @@ const FORM_FIELDS = [
         ['key' => 'category',       'label' => 'Category',                'input' => 'Choice',                     'required' => true,  'locked' => true,  'note' => 'Decides the quotation rule'],
         ['key' => 'items',          'label' => 'Items (description, quantity, unit price)', 'input' => 'Item rows', 'required' => true, 'locked' => true, 'note' => 'Total is calculated from these and drives Finance routing'],
         ['key' => 'needed_by',      'label' => 'Needed-by date',          'input' => 'Date',                       'required' => true,  'locked' => false, 'note' => ''],
-        ['key' => 'justification',  'label' => 'Business justification',  'input' => 'Long text',                  'required' => true,  'locked' => false, 'note' => 'Reviewed by the Department Head'],
+        ['key' => 'justification',  'label' => 'Business justification',  'input' => 'Long text',                  'required' => true,  'locked' => false, 'note' => 'Reviewed by the Head of Operations'],
         ['key' => 'quotation',      'label' => 'Supplier quotation',      'input' => 'File (PDF or image)',        'required' => false, 'locked' => false, 'note' => 'Required automatically above each category\'s quotation threshold'],
     ],
 ];

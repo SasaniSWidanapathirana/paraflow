@@ -77,7 +77,7 @@ if ((int)$user['status'] !== 1) {
     $_SESSION['role_id'] = $roleId;
 
 
-    // Redirect according to user role (Employee, HR Officer, Department Head, Finance Officer, Administrator)
+    // Redirect according to user role (Employee, HR Officer, Head of Operations, Finance Officer, Administrator)
     header("Location: " . home_url($roleId));
     exit;
 

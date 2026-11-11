@@ -7,7 +7,7 @@ require_once __DIR__ . '/../includes/uploads.php';
 /**
  * Purchase requests: a `requests` row (type 2), a `purchase_requests` row,
  * one or more `purchase_items`, an optional quotation, and routing to the
- * first workflow step (Department Head).
+ * first workflow step (Head of Operations).
  */
 final class PurchaseRequest
 {

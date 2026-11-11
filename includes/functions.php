@@ -22,7 +22,7 @@ const ROLE_ADMIN    = 5;
 const ROLE_NAMES = [
     ROLE_EMPLOYEE => 'Employee',
     ROLE_HR       => 'HR Officer',
-    ROLE_HEAD     => 'Department Head',
+    ROLE_HEAD     => 'Head of Operations',
     ROLE_FINANCE  => 'Finance Officer',
     ROLE_ADMIN    => 'Administrator',
 ];

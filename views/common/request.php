@@ -63,7 +63,7 @@ if ($isMedical) {
         ? [$hasQuote ? 'ok' : 'bad', 'Quotation required above ' . money($threshold) . ($hasQuote ? ' — attached' : ' — missing')]
         : ['ok', 'Quotation ' . ($threshold === null ? 'not required for this category' : 'not required below ' . money($threshold)) . ($hasQuote ? ' (one attached)' : '')];
     $financeStep = array_filter($route, fn($s) => (int)$s['approver_role_id'] === ROLE_FINANCE);
-    $checks[] = ['ok', $financeStep ? 'Above the finance threshold — Finance approval required after Department Head' : 'Below the finance threshold — Department Head decision is final'];
+    $checks[] = ['ok', $financeStep ? 'Above the finance threshold — Finance approval required after Head of Operations' : 'Below the finance threshold — Head of Operations decision is final'];
     $checks[] = ['ok', 'Needed by ' . fmt_date($purchase['needed_by_date'])];
 }
 

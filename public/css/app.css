@@ -186,6 +186,28 @@ a.kpi:hover { box-shadow: 0 4px 14px rgba(20, 20, 80, .08); }
     color: #34384a;
 }
 
+.dt .name-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+    max-width: 190px;
+    margin: 0 auto;
+    text-align: left;
+}
+
+.dt .name-cell > :first-child {
+    flex: 0 0 auto;
+}
+
+.dt .name-cell__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .dt tbody tr:last-child td {
     border-bottom: 0;
 }

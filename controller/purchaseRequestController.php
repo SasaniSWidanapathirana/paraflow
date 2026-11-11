@@ -32,7 +32,7 @@ try {
     $quotation = inspect_upload($_FILES['quotation'] ?? null);
     $clean     = $model->validate($data, $rawItems, $model->category($data['category_id']), $quotation !== null);
     $created   = $model->create($user['user_id'], $data, $clean['items'], $clean['total'], $quotation);
-    json_out(['success' => true, 'message' => 'Purchase request ' . $created['reference_no'] . ' submitted for Department Head review.'] + $created, 201);
+    json_out(['success' => true, 'message' => 'Purchase request ' . $created['reference_no'] . ' submitted for Head of Operations review.'] + $created, 201);
 } catch (ValidationError $e) {
     json_out(['success' => false, 'message' => $e->getMessage()], 422);
 } catch (Throwable $e) {
