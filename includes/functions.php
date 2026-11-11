@@ -1,0 +1,189 @@
+<?php
+/**
+ * Shared functions for every ParaFlow page and controller:
+ * session, database, roles, access checks and small view helpers.
+ */
+declare(strict_types=1);
+
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+require_once __DIR__ . '/../config/db.php';
+
+const BASE_URL = '/paraflow';
+
+const ROLE_EMPLOYEE = 1;
+const ROLE_HR       = 2;
+const ROLE_HEAD     = 3;
+const ROLE_FINANCE  = 4;
+const ROLE_ADMIN    = 5;
+
+const ROLE_NAMES = [
+    ROLE_EMPLOYEE => 'Employee',
+    ROLE_HR       => 'HR Officer',
+    ROLE_HEAD     => 'Department Head',
+    ROLE_FINANCE  => 'Finance Officer',
+    ROLE_ADMIN    => 'Administrator',
+];
+
+const TYPE_MEDICAL  = 1;
+const TYPE_PURCHASE = 2;
+
+/** One shared PDO connection per request. */
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo === null) {
+        $pdo = (new Database())->connect();
+        $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    }
+    return $pdo;
+}
+
+function url(string $path = ''): string
+{
+    return BASE_URL . '/' . ltrim($path, '/');
+}
+
+function e(mixed $value): string
+{
+    return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function redirect(string $path): never
+{
+    header('Location: ' . (str_starts_with($path, '/') ? $path : url($path)));
+    exit;
+}
+
+/** Dashboard for each role. */
+function home_url(int $roleId): string
+{
+    return match ($roleId) {
+        ROLE_HR      => url('views/hr/dashboard.php'),
+        ROLE_HEAD    => url('views/department_head/dashboard.php'),
+        ROLE_FINANCE => url('views/finance/dashboard.php'),
+        ROLE_ADMIN   => url('views/admin/dashboard.php'),
+        default      => url('views/employee/dashboard.php'),
+    };
+}
+
+/** The signed-in user (with role and department names), or null. */
+function current_user(): ?array
+{
+    static $user = false;
+    if ($user !== false) {
+        return $user;
+    }
+    $id = (int)($_SESSION['user_id'] ?? 0);
+    if ($id < 1) {
+        return $user = null;
+    }
+    $st = db()->prepare(
+        'SELECT u.user_id, u.employee_code, u.full_name, u.first_name, u.last_name, u.email,
+                u.role_id, r.role_name, u.department_id, d.department_name, u.position, u.photo, u.is_active
+         FROM users u
+         JOIN roles r ON r.role_id = u.role_id
+         JOIN departments d ON d.department_id = u.department_id
+         WHERE u.user_id = ? LIMIT 1'
+    );
+    $st->execute([$id]);
+    $row = $st->fetch();
+    if (!$row || (int)$row['is_active'] !== 1) {
+        return $user = null;
+    }
+    $row['role_id'] = (int)$row['role_id'];
+    $row['department_id'] = (int)$row['department_id'];
+    return $user = $row;
+}
+
+/**
+ * Pages call this first. Sends guests to login and users without
+ * one of the allowed roles back to their own dashboard.
+ */
+function require_login(array $roles = []): array
+{
+    $user = current_user();
+    if (!$user) {
+        $_SESSION = [];
+        redirect('views/login.php');
+    }
+    if ($roles && !in_array($user['role_id'], $roles, true)) {
+        redirect(home_url($user['role_id']));
+    }
+    return $user;
+}
+
+function csrf_token(): string
+{
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf_token'];
+}
+
+function csrf_valid(mixed $token): bool
+{
+    $expected = $_SESSION['csrf_token'] ?? '';
+    return is_string($token) && is_string($expected) && $expected !== '' && hash_equals($expected, $token);
+}
+
+function json_out(array $body, int $code = 200): never
+{
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+/* ---------- formatting ---------- */
+
+function money(mixed $amount, bool $prefix = true): string
+{
+    return ($prefix ? 'LKR ' : '') . number_format((float)$amount, 2);
+}
+
+function fmt_date(?string $value, string $format = 'd M Y'): string
+{
+    return $value ? date($format, strtotime($value)) : '—';
+}
+
+function fmt_datetime(?string $value): string
+{
+    return $value ? date('d M Y, h:i A', strtotime($value)) : '—';
+}
+
+function initials(string $name): string
+{
+    $parts = preg_split('/\s+/', trim($name)) ?: [];
+    $first = mb_substr($parts[0] ?? '', 0, 1);
+    $last  = count($parts) > 1 ? mb_substr((string)end($parts), 0, 1) : '';
+    return mb_strtoupper($first . $last) ?: 'U';
+}
+
+/** CSS class used by status badges. */
+function status_class(?string $status): string
+{
+    return match (strtolower(trim((string)$status))) {
+        'approved'               => 'approved',
+        'rejected'               => 'rejected',
+        'returned'               => 'returned',
+        'in review', 'pending'   => 'pending',
+        default                  => 'neutral',
+    };
+}
+
+function type_label(int $typeId): string
+{
+    return $typeId === TYPE_MEDICAL ? 'Medical Claim' : 'Purchase Request';
+}
+
+function avatar_html(array $user, string $class = 'avatar'): string
+{
+    if (!empty($user['photo'])) {
+        return '<img class="' . e($class) . ' avatar-img" src="' . e(url('public/uploads/avatars/' . basename($user['photo']))) . '" alt="">';
+    }
+    return '<span class="' . e($class) . '">' . e(initials($user['full_name'] ?? '')) . '</span>';
+}

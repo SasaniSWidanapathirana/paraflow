@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1648" height="928" viewBox="0 0 1648 928" fill="none" role="img" aria-label="ParaFlow navy background with deep cobalt blue glow top left and bottom left and magenta and violet atmospheric flowing gradients at the right">
+<defs>
+ <linearGradient id="night" x1="110" y1="0" x2="1500" y2="928" gradientUnits="userSpaceOnUse"><stop stop-color="#060720"/><stop offset=".43" stop-color="#09091E"/><stop offset=".75" stop-color="#0A0822"/><stop offset="1" stop-color="#09071B"/></linearGradient>
+ <radialGradient id="cobaltTop" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(205 32) rotate(35) scale(560 355)"><stop stop-color="#17338C" stop-opacity=".84"/><stop offset=".34" stop-color="#152776" stop-opacity=".6"/><stop offset=".72" stop-color="#11164A" stop-opacity=".25"/><stop offset="1" stop-color="#101239" stop-opacity="0"/></radialGradient>
+ <radialGradient id="blueBottom" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(354 907) rotate(-5) scale(770 390)"><stop stop-color="#2026A2" stop-opacity=".69"/><stop offset=".36" stop-color="#1B227C" stop-opacity=".54"/><stop offset=".68" stop-color="#151747" stop-opacity=".26"/><stop offset="1" stop-color="#0B0E35" stop-opacity="0"/></radialGradient>
+ <radialGradient id="violetLow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(1480 815) rotate(166) scale(610 460)"><stop stop-color="#66106C" stop-opacity=".78"/><stop offset=".47" stop-color="#431060" stop-opacity=".41"/><stop offset="1" stop-color="#1A093D" stop-opacity="0"/></radialGradient>
+ <radialGradient id="magentaTop" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(1590 75) rotate(152) scale(650 480)"><stop stop-color="#9A0C69" stop-opacity=".73"/><stop offset=".43" stop-color="#5A105B" stop-opacity=".47"/><stop offset=".75" stop-color="#361043" stop-opacity=".21"/><stop offset="1" stop-color="#260C3B" stop-opacity="0"/></radialGradient>
+ <radialGradient id="blueArc" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(175 2) rotate(25) scale(410 230)"><stop stop-color="#3253E0" stop-opacity=".48"/><stop offset=".62" stop-color="#2232AA" stop-opacity=".22"/><stop offset="1" stop-color="#18216A" stop-opacity="0"/></radialGradient>
+ <linearGradient id="pinkSweep" x1="1280" y1="-100" x2="1690" y2="330" gradientUnits="userSpaceOnUse"><stop stop-color="#6A175C" stop-opacity="0"/><stop offset=".42" stop-color="#B51A82" stop-opacity=".4"/><stop offset=".73" stop-color="#D11990" stop-opacity=".25"/><stop offset="1" stop-color="#60135F" stop-opacity="0"/></linearGradient>
+ <linearGradient id="cobaltSweep" x1="-120" y1="650" x2="540" y2="970" gradientUnits="userSpaceOnUse"><stop stop-color="#10185A" stop-opacity="0"/><stop offset=".43" stop-color="#3435B6" stop-opacity=".27"/><stop offset=".7" stop-color="#1E2BA1" stop-opacity=".35"/><stop offset="1" stop-color="#17195A" stop-opacity="0"/></linearGradient>
+ <linearGradient id="lowerRibbon" x1="950" y1="950" x2="1670" y2="565" gradientUnits="userSpaceOnUse"><stop stop-color="#38165B" stop-opacity="0"/><stop offset=".47" stop-color="#54217B" stop-opacity=".25"/><stop offset=".76" stop-color="#8E257A" stop-opacity=".22"/><stop offset="1" stop-color="#8A1D69" stop-opacity="0"/></linearGradient>
+ <filter id="blur58" x="-55%" y="-55%" width="210%" height="210%"><feGaussianBlur stdDeviation="58"/></filter>
+ <filter id="blur26" x="-55%" y="-55%" width="210%" height="210%"><feGaussianBlur stdDeviation="26"/></filter>
+</defs>
+<rect width="1648" height="928" fill="url(#night)"/>
+<rect width="1648" height="928" fill="url(#cobaltTop)"/>
+<rect width="1648" height="928" fill="url(#blueBottom)"/>
+<rect width="1648" height="928" fill="url(#violetLow)"/>
+<rect width="1648" height="928" fill="url(#magentaTop)"/>
+<rect width="1648" height="928" fill="url(#blueArc)"/>
+<!-- The reference has a gentle cobalt band sweeping across the upper left edge. -->
+<path d="M-105 83C114 6 193-139 377-191C502-226 603-186 726-165C481-111 390 28 260 82C101 148-9 139-105 203Z" fill="#293FC5" opacity=".13" filter="url(#blur58)"/>
+<!-- Pink ribbon enters from the top right, fading toward the middle of the right edge. -->
+<path d="M1269-103C1450-92 1518-40 1699-91L1699 128C1607 147 1552 201 1484 249C1396 308 1327 295 1232 261C1378 193 1398 66 1269-103Z" fill="url(#pinkSweep)" filter="url(#blur26)"/>
+<path d="M1577-57C1510 85 1459 110 1355 151C1462 191 1561 174 1694 83L1694-35Z" fill="#B91889" opacity=".14" filter="url(#blur58)"/>
+<!-- Broad diffuse cobalt folds at the lower left, like the second design. -->
+<path d="M-146 525C44 462 142 531 251 640C368 749 475 750 619 777C404 844 324 933 94 1005L-111 1014Z" fill="url(#cobaltSweep)" filter="url(#blur26)"/>
+<path d="M-74 769C113 693 230 767 341 848C439 918 544 933 720 935L-75 982Z" fill="#3034B5" opacity=".14" filter="url(#blur58)"/>
+<!-- Subtle sweeping violet folds along the lower right. -->
+<path d="M1023 985C1206 861 1309 764 1422 685C1523 615 1597 559 1742 518L1740 943Z" fill="url(#lowerRibbon)" filter="url(#blur26)"/>
+<path d="M1166 959C1324 859 1450 850 1539 699C1571 645 1629 610 1716 575" stroke="#8C258E" stroke-opacity=".19" stroke-width="105" filter="url(#blur58)"/>
+</svg>

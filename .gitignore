@@ -1,0 +1,17 @@
+# User-uploaded files (keep directory protection rules)
+/uploads/**
+!/uploads/.htaccess
+/public/uploads/**
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.log
+
+# Dependencies (if added later)
+/vendor/
+/node_modules/
+.env

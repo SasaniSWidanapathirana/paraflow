@@ -1,0 +1,4 @@
+.audit-search-toolbar{justify-content:flex-end;padding:0 0 10px;background:transparent}
+.audit-filter-bar .claim-filter-main{flex:1}
+.audit-filter-bar .chips{flex-wrap:wrap}
+@media(max-width:900px){.audit-filter-bar .claim-filter-main{align-items:flex-start}}

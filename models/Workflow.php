@@ -1,0 +1,171 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Common workflow engine helpers shared by medical claims and purchase requests.
+ * Routing comes from workflow_steps, so changing a step, role or threshold
+ * in the database changes the route without touching this code.
+ */
+final class Workflow
+{
+    public function __construct(private PDO $db) {}
+
+    /** Active workflow for a request type (medical claim = 1, purchase = 2). */
+    public function activeWorkflowId(int $requestTypeId): int
+    {
+        $st = $this->db->prepare('SELECT workflow_id FROM workflow_definitions WHERE request_type_id = ? AND is_active = 1 ORDER BY workflow_id LIMIT 1');
+        $st->execute([$requestTypeId]);
+        $id = $st->fetchColumn();
+        if (!$id) {
+            throw new RuntimeException('No active workflow configured for this request type.');
+        }
+        return (int)$id;
+    }
+
+    /** All active steps of a workflow in order, with approver role names. */
+    public function steps(int $workflowId): array
+    {
+        $st = $this->db->prepare(
+            'SELECT ws.*, r.role_name
+             FROM workflow_steps ws JOIN roles r ON r.role_id = ws.approver_role_id
+             WHERE ws.workflow_id = ? AND ws.is_active = 1
+             ORDER BY ws.step_order'
+        );
+        $st->execute([$workflowId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** Does a step's optional condition (e.g. total_amount > 100000) apply? */
+    public static function conditionMet(array $step, float $amount): bool
+    {
+        if (empty($step['condition_field'])) {
+            return true;
+        }
+        $value = (float)$step['condition_value'];
+        return match ($step['condition_operator']) {
+            '>'  => $amount > $value,
+            '>=' => $amount >= $value,
+            '<'  => $amount < $value,
+            '<=' => $amount <= $value,
+            '='  => abs($amount - $value) < 0.005,
+            default => true,
+        };
+    }
+
+    /** Steps that apply to a request of this amount. */
+    public function routeFor(int $workflowId, float $amount): array
+    {
+        return array_values(array_filter($this->steps($workflowId), fn($s) => self::conditionMet($s, $amount)));
+    }
+
+    /**
+     * Progress tracker for a request: Submitted → each applicable step → Decision.
+     * Each entry: label, state (done|current|returned|rejected|skipped|upcoming), note.
+     */
+    public static function progress(array $request, array $approvals, array $route): array
+    {
+        $cycle = (int)$request['submission_cycle'];
+        $steps = [['label' => 'Submitted', 'state' => 'done', 'note' => fmt_date($request['created_at'], 'd M')]];
+        $finished = in_array($request['status'], ['Approved', 'Rejected', 'Cancelled'], true);
+
+        foreach ($route as $step) {
+            $latest = null;
+            foreach ($approvals as $a) {
+                if ((int)$a['step_id'] === (int)$step['step_id'] && (int)$a['cycle_no'] === $cycle) {
+                    $latest = $a;
+                }
+            }
+            [$state, $note] = match ($latest['status'] ?? null) {
+                'Approved' => ['done', fmt_date($latest['acted_at'], 'd M')],
+                'Pending'  => ['current', 'In review'],
+                'Returned' => ['returned', 'Returned'],
+                'Rejected' => ['rejected', 'Rejected'],
+                'Skipped'  => ['skipped', 'Not needed'],
+                default    => $finished ? ['skipped', 'Not reached'] : ['upcoming', 'Waiting'],
+            };
+            $steps[] = ['label' => $step['step_name'], 'state' => $state, 'note' => $note];
+        }
+
+        $steps[] = match ($request['status']) {
+            'Approved'  => ['label' => 'Decision', 'state' => 'done', 'note' => 'Approved'],
+            'Rejected'  => ['label' => 'Decision', 'state' => 'rejected', 'note' => 'Rejected'],
+            'Cancelled' => ['label' => 'Decision', 'state' => 'skipped', 'note' => 'Cancelled'],
+            'Returned'  => ['label' => 'Decision', 'state' => 'upcoming', 'note' => 'Awaiting correction'],
+            default     => ['label' => 'Decision', 'state' => 'upcoming', 'note' => 'Pending'],
+        };
+        return $steps;
+    }
+
+    /**
+     * Put a newly inserted request onto its first applicable step:
+     * pending approval row, current step, audit entry and approver alerts.
+     * Must run inside the caller's transaction.
+     */
+    public function start(int $requestId, int $workflowId, float $amount, int $submittedBy, string $reference, string $label): void
+    {
+        $route = $this->routeFor($workflowId, $amount);
+        if (!$route) {
+            throw new RuntimeException('Workflow has no applicable steps.');
+        }
+        $first = $route[0];
+
+        $this->db->prepare("UPDATE requests SET current_step_id = ?, status = 'In Review' WHERE request_id = ?")
+                 ->execute([$first['step_id'], $requestId]);
+
+        $this->db->prepare("INSERT INTO request_approvals (request_id, step_id, cycle_no, status) VALUES (?, ?, 1, 'Pending')")
+                 ->execute([$requestId, $first['step_id']]);
+
+        $this->audit($requestId, $submittedBy, 'SUBMITTED', null, 'In Review', $label . ' submitted');
+
+        // Alert every active user with the approver role (department heads: submitter's department only)
+        $sql = 'SELECT user_id FROM users WHERE role_id = ? AND is_active = 1 AND user_id <> ?';
+        $params = [$first['approver_role_id'], $submittedBy];
+        if ((int)$first['approver_role_id'] === ROLE_HEAD) {
+            $sql .= ' AND department_id = (SELECT department_id FROM users WHERE user_id = ?)';
+            $params[] = $submittedBy;
+        }
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        $notify = $this->db->prepare("INSERT INTO notifications (user_id, request_id, notif_type, message) VALUES (?, ?, 'Pending Approval', ?)");
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $approverId) {
+            $notify->execute([$approverId, $requestId, sprintf('%s %s awaiting %s', $label, $reference, $first['step_name'])]);
+        }
+    }
+
+    /**
+     * Owner withdraws a request. Records are never deleted (approval rows and the
+     * audit log are protected by triggers); the request becomes Cancelled instead.
+     * Caller must check RequestModel::canCancel first.
+     */
+    public function cancel(array $request, int $userId): void
+    {
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare(
+                "UPDATE requests SET status = 'Cancelled', current_step_id = NULL, completed_at = NOW()
+                 WHERE request_id = ? AND submitted_by = ? AND status IN ('In Review','Returned')"
+            );
+            $st->execute([$request['request_id'], $userId]);
+            if ($st->rowCount() !== 1) {
+                throw new RuntimeException('Request can no longer be cancelled.');
+            }
+            $this->db->prepare("UPDATE request_approvals SET status = 'Skipped' WHERE request_id = ? AND status = 'Pending'")
+                     ->execute([$request['request_id']]);
+            $this->audit((int)$request['request_id'], $userId, 'CANCELLED', $request['status'], 'Cancelled', 'Withdrawn by submitter');
+            $this->db->commit();
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function audit(?int $requestId, ?int $userId, string $action, ?string $old, ?string $new, ?string $details): void
+    {
+        $this->db->prepare(
+            'INSERT INTO audit_log (request_id, user_id, action, old_status, new_status, details, ip_address)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        )->execute([$requestId, $userId, $action, $old, $new, $details, $_SERVER['REMOTE_ADDR'] ?? null]);
+    }
+}

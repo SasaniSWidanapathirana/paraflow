@@ -1,0 +1,130 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/Workflow.php';
+require_once __DIR__ . '/../includes/uploads.php';
+
+/**
+ * Purchase requests: a `requests` row (type 2), a `purchase_requests` row,
+ * one or more `purchase_items`, an optional quotation, and routing to the
+ * first workflow step (Department Head).
+ */
+final class PurchaseRequest
+{
+    public function __construct(private PDO $db)
+    {
+        $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    }
+
+    public function activeCategories(): array
+    {
+        return $this->db->query('SELECT * FROM purchase_categories WHERE is_active = 1 ORDER BY category_id')->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function category(int $id): ?array
+    {
+        $st = $this->db->prepare('SELECT * FROM purchase_categories WHERE category_id = ? AND is_active = 1');
+        $st->execute([$id]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /**
+     * Validate the form and return cleaned items and the total (always calculated here).
+     * Throws ValidationError with a message safe to show.
+     */
+    public function validate(array $d, array $rawItems, ?array $category, bool $hasQuotation): array
+    {
+        if (!$category) {
+            throw new ValidationError('Choose a valid category.');
+        }
+        if ($d['title'] === '' || mb_strlen($d['title']) > 200) {
+            throw new ValidationError('Enter a request title (up to 200 characters).');
+        }
+        if ($d['justification'] === '' || mb_strlen($d['justification']) > 2000) {
+            throw new ValidationError('Enter a business justification (up to 2000 characters).');
+        }
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $d['needed_by']);
+        if (!$date || $date->format('Y-m-d') !== $d['needed_by'] || $date < new DateTimeImmutable('today')) {
+            throw new ValidationError('Needed-by date must be today or later.');
+        }
+
+        $items = [];
+        $total = 0.0;
+        foreach ($rawItems as $item) {
+            $desc = trim((string)($item['description'] ?? ''));
+            $qty  = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000]]);
+            $unit = (string)($item['unit_price'] ?? '');
+            if ($desc === '' && ($item['quantity'] ?? '') === '' && $unit === '') {
+                continue; // blank row
+            }
+            if ($desc === '' || mb_strlen($desc) > 255) {
+                throw new ValidationError('Each item needs a description (up to 255 characters).');
+            }
+            if ($qty === false) {
+                throw new ValidationError('Quantity must be a whole number of at least 1.');
+            }
+            if (!preg_match('/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/', $unit) || (float)$unit <= 0) {
+                throw new ValidationError('Enter a valid estimated unit price for every item.');
+            }
+            $items[] = ['description' => $desc, 'quantity' => $qty, 'unit_price' => $unit];
+            $total += $qty * (float)$unit;
+        }
+        if (!$items) {
+            throw new ValidationError('Add at least one item.');
+        }
+        $total = round($total, 2);
+        if ($total > 9999999999.99) {
+            throw new ValidationError('Total amount is too large.');
+        }
+        $threshold = $category['quotation_required_above'];
+        if ($threshold !== null && $total > (float)$threshold && !$hasQuotation) {
+            throw new ValidationError('A supplier quotation is required for ' . $category['category_name'] . ' above LKR ' . number_format((float)$threshold, 2) . '.');
+        }
+        return ['items' => $items, 'total' => $total];
+    }
+
+    public function create(int $userId, array $d, array $items, float $total, ?array $quotation): array
+    {
+        $workflow = new Workflow($this->db);
+        $workflowId = $workflow->activeWorkflowId(TYPE_PURCHASE);
+
+        if ($quotation) {
+            store_upload($quotation);
+        }
+        $this->db->beginTransaction();
+        try {
+            $this->db->prepare(
+                "INSERT INTO requests (reference_no, request_type_id, workflow_id, submitted_by, title, total_amount, status)
+                 VALUES (?, ?, ?, ?, ?, ?, 'In Review')"
+            )->execute(['PR-TMP-' . bin2hex(random_bytes(8)), TYPE_PURCHASE, $workflowId, $userId, $d['title'], $total]);
+            $id = (int)$this->db->lastInsertId();
+            $reference = sprintf('PR-%s-%04d', date('Y'), $id);
+            $this->db->prepare('UPDATE requests SET reference_no = ? WHERE request_id = ?')->execute([$reference, $id]);
+
+            $this->db->prepare('INSERT INTO purchase_requests (request_id, category_id, business_justification, needed_by_date) VALUES (?, ?, ?, ?)')
+                     ->execute([$id, $d['category_id'], $d['justification'], $d['needed_by']]);
+
+            $insertItem = $this->db->prepare('INSERT INTO purchase_items (request_id, item_description, quantity, estimated_unit_price) VALUES (?, ?, ?, ?)');
+            foreach ($items as $item) {
+                $insertItem->execute([$id, $item['description'], $item['quantity'], $item['unit_price']]);
+            }
+
+            if ($quotation) {
+                insert_attachment($this->db, $id, 'quotation', 'Quotation', $quotation, false, $userId);
+            }
+
+            $workflow->start($id, $workflowId, $total, $userId, $reference, 'Purchase request');
+
+            $this->db->commit();
+            return ['request_id' => $id, 'reference_no' => $reference, 'total_amount' => $total];
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($quotation) {
+                @unlink(UPLOAD_DIR . $quotation['stored_name']);
+            }
+            throw $e;
+        }
+    }
+}

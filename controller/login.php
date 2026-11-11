@@ -1,0 +1,93 @@
+<?php
+session_start();
+
+// __DIR__ makes these paths work no matter where the script is called from
+require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../models/user.php';
+
+// Only accept form submissions; anything else goes back to the login page
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !isset($_POST['login'])) {
+    header("Location: ../views/login.php");
+    exit;
+}
+
+// Get login details
+$email    = trim($_POST['email'] ?? '');
+$password = $_POST['password'] ?? '';
+
+// Handle login errors
+function loginFailed($message, $email) {
+    $_SESSION['login_error'] = $message;
+    $_SESSION['old_email']   = $email;
+    header("Location: ../views/login.php");
+    exit;
+}
+
+// Validate empty fields
+if ($email === '' || $password === '') {
+    loginFailed("Please enter your email and password.", $email);
+}
+
+try{
+
+$db      = new Database();
+$conn    = $db->connect();
+$userObj = new User($conn);
+
+$user = $userObj->findByEmail($email);
+
+$valid = false;
+if ($user) {
+    $stored = $user['password'];
+
+    if (password_get_info($stored)['algo'] !== null) {
+        // Stored as a proper hash (password_hash)
+        $valid = password_verify($password, $stored);
+    } elseif (hash_equals($stored, $password)) {
+        // Legacy plain-text password: accept once, then upgrade it to a hash
+        $valid = true;
+        $userObj->updatePassword($user['user_id'], password_hash($password, PASSWORD_DEFAULT));
+    }
+}
+
+if (!$valid) {
+    loginFailed("Invalid email or password.", $email);
+}
+
+if ((int)$user['status'] !== 1) {
+    loginFailed("Your account is inactive. Contact admin.", $email);
+}
+
+ // Get user role ID
+    $roleId = (int)$user['role_id'];
+
+    // Allow only registered system roles
+    if (!in_array($roleId, [1, 2, 3, 4, 5], true)) {
+        loginFailed("Invalid user role. Contact admin.", $email);
+    }
+
+
+    // Regenerate session ID after successful authentication
+    session_regenerate_id(true);
+
+
+    // Store user details in session
+    $_SESSION['user_id'] = $user['user_id'];
+    $_SESSION['email']   = $user['email'];
+    $_SESSION['role_id'] = $roleId;
+
+
+    // Redirect according to user role (Employee, HR Officer, Department Head, Finance Officer, Administrator)
+    header("Location: " . home_url($roleId));
+    exit;
+
+} catch (PDOException $e) {
+
+    // Log database error without exposing technical details
+    error_log("Login database error: " . $e->getMessage());
+
+    loginFailed(
+        "Something went wrong. Please try again later.",
+        $email
+    );
+}

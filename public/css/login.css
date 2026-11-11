@@ -1,0 +1,279 @@
+
+:root {
+    --navy: #0a0560;
+    --red: #ff0000;
+    --text-dark: #0b0640;
+    --muted: #8a90a6;
+    --border: #a9a3d9;
+  }
+ 
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+ 
+  body {
+    font-family: 'Poppins', sans-serif;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    position: relative;
+    overflow-x: hidden;
+    background: url("../images/paraflow_background_option_2_corrected.svg") center / cover no-repeat fixed;
+  }
+ 
+
+  /* ---------- CARD ---------- */
+  .card {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 1254px;
+    min-height: min(814px, calc(100vh - 48px));
+    display: grid;
+    grid-template-columns: 55% 45%;
+    padding: 11px;
+    border-radius: 38px;
+    background:
+      linear-gradient(135deg, #ffffff 0%, #ebe8ec 18%, #ffffff 40%, #ffffff 100%);
+    box-shadow:
+      0 30px 80px rgba(0, 0, 0, 0.55),
+      0 0 0 1px rgba(255, 255, 255, 0.4) inset;
+  }
+ 
+  /* ---------- LEFT HERO ---------- */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 30px;
+    padding: 0 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    color: #fff;
+    background:
+      radial-gradient(ellipse 45% 30% at 75% 22%, rgba(120, 0, 20, 0.45), transparent 70%),
+      linear-gradient(180deg, #02021f 0%, #0d0420 35%, #030347 72%, #060655 100%);
+    box-shadow: 0 0 40px rgba(110, 100, 140, 0.35);
+  }
+ 
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+    background-size: 49px 49px;
+    background-position: 0 24px;
+    pointer-events: none;
+  }
+ 
+  .hero > * { position: relative; z-index: 1; }
+ 
+  .hero h1 {
+    font-size: clamp(2rem, 3.4vw, 2.5rem);
+    font-weight: 700;
+    line-height: 1.35;
+  }
+ 
+  .hero h1 .gradient {
+    background: linear-gradient(90deg, #3a00e0 0%, #9b0f7a 50%, #ff0000 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+ 
+  .hero p.lead {
+    margin-top: 40px;
+    max-width: 400px;
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #e6e6f2;
+  }
+ 
+  .feature {
+    margin-top: 36px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+ 
+  .feature .icon {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    background: #20242e;
+    display: grid;
+    place-items: center;
+  }
+ 
+  .feature p {
+    font-size: 0.95rem;
+    font-weight: 500;
+    line-height: 1.25;
+    color: #9a9cc0;
+  }
+ 
+  .feature p strong { color: #fff; font-weight: 600; }
+ 
+  .signup-pill {
+    margin-top: 36px;
+    align-self: flex-start;
+    background: #20242e;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 999px;
+    padding: 11px 20px;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #fff;
+  }
+ 
+  .signup-pill a { color: var(--red); font-weight: 600; text-decoration: none; }
+  .signup-pill a:hover { text-decoration: underline; }
+ 
+  /* ---------- RIGHT FORM ---------- */
+  .form-side {
+    display: flex;
+    align-items: center;
+    padding: 0 7%;
+  }
+ 
+  .form-wrap { 
+    width: 100%; 
+    max-width: 420px; 
+    padding-left: 50px;
+  }
+ 
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .bar { width: 26px; height: 3px; background: var(--red); }
+  .brand span { color: var(--red); font-size: 0.95rem; font-weight: 600; letter-spacing: 2px; }
+ 
+  h2 {
+    margin-top: 14px;
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text-dark);
+  }
+ 
+  .subtitle {
+    margin-top: 14px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .back a {
+    margin-top: 14px;
+    font-size: 0.95rem;
+    text-decoration: none !important;
+    line-height: 1.6;
+    color: var(--muted);
+    font-weight: 500;
+  }
+ 
+  form { margin-top: 40px; }
+
+  .form-error {
+    margin-top: 18px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(255, 0, 0, 0.08);
+    border: 1px solid rgba(255, 0, 0, 0.2);
+    color: #a70000;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+ 
+  label.field-label {
+    display: block;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #2a2a2a;
+    margin-bottom: 10px;
+  }
+ 
+  .field + .field { margin-top: 22px; }
+ 
+  .input {
+    width: 100%;
+    height: 44px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 0 16px;
+    font-family: inherit;
+    font-size: 0.85rem;
+    color: #333;
+    outline: none;
+    background: #fff;
+    transition: border-color .2s, box-shadow .2s;
+  }
+ 
+  .input::placeholder { color: #6b6b73; }
+ 
+  .input:focus {
+    border-color: var(--navy);
+    box-shadow: 0 0 0 3px rgba(10, 5, 96, 0.12);
+  }
+ 
+  .remember {
+    margin-top: 26px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #1b1b1b;
+    cursor: pointer;
+  }
+ 
+  .remember input {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+ 
+  .remember input:checked { background: var(--navy); border-color: var(--navy); }
+  .remember input:checked::after { content: "✓"; color: #fff; font-size: 12px; line-height: 1; }
+ 
+  .btn {
+    margin-top: 14px;
+    width: 100%;
+    height: 44px;
+    border: none;
+    border-radius: 8px;
+    background: var(--navy);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s, transform .1s;
+  }
+ 
+  .btn:hover { background: #14098a; }
+  .btn:active { transform: scale(0.99); }
+ 
+  .help {
+    margin-top: 24px;
+    text-align: center;
+    font-size: 0.7rem;
+    color: #555;
+  }
+ 
+  .help a { color: #1a0dab; }
+ 
+  /* ---------- RESPONSIVE ---------- */
+  @media (max-width: 900px) {
+    body { padding: 12px; }
+    .card { grid-template-columns: 1fr; min-height: 0; border-radius: 28px; }
+    .hero { padding: 48px 28px; border-radius: 22px; }
+    .form-side { padding: 40px 20px; }
+  }
