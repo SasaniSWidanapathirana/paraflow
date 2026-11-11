@@ -9,9 +9,11 @@ $rm = new RequestModel(db());
 
 $claims = $rm->medicalListForUser($user['user_id']);
 $rule   = $rm->activeBenefitRule();
-$usage  = $rm->benefitUsage($user['user_id'], (int)date('Y'));
-$limit  = (float)($rule['annual_limit'] ?? 0);
-$remaining = max(0, $limit - $usage['approved'] - $usage['pending']);
+$summary = $rm->benefitSummary($user['user_id'], (int)date('Y'), $rule);
+$subLimits = [];
+foreach ($summary as $subKey => $s) {
+    $subLimits[$subKey] = ['label' => medical_subtype_label($subKey), 'annual' => $s['limit'], 'remaining' => $s['remaining']];
+}
 $maxAge = (int)($rule['max_claim_age_days'] ?? 60);
 
 $statuses = ['In Review', 'Returned', 'Approved', 'Rejected', 'Cancelled'];
@@ -70,6 +72,7 @@ require __DIR__ . '/../components/layout_start.php';
             <thead><tr>
                 <th data-sort="ref">Request ID</th>
                 <th data-sort="title">Title</th>
+                <th data-sort="subtype">Claim type</th>
                 <th data-sort="treated">Treatment date</th>
                 <th data-sort="created">Submitted</th>
                 <th data-sort="amount" data-type="num" class="num">Amount (LKR)</th>
@@ -80,10 +83,11 @@ require __DIR__ . '/../components/layout_start.php';
             <tbody>
             <?php foreach ($claims as $c): $id = (int)$c['request_id']; ?>
                 <tr class="row-link" tabindex="0" data-href="<?= e(url('views/common/request.php?id=' . $id)) ?>"
-                    data-ref="<?= e($c['reference_no']) ?>" data-title="<?= e($c['title']) ?>" data-treated="<?= e($c['treatment_date']) ?>"
+                    data-ref="<?= e($c['reference_no']) ?>" data-title="<?= e($c['title']) ?>" data-subtype="<?= e(medical_subtype_label($c['claim_subtype'] ?? null)) ?>" data-treated="<?= e($c['treatment_date']) ?>"
                     data-created="<?= e($c['created_at']) ?>" data-amount="<?= e($c['total_amount']) ?>" data-status="<?= e($c['status']) ?>">
                     <td class="ref"><?= e($c['reference_no']) ?></td>
                     <td><?= e($c['title']) ?></td>
+                    <td><?= e(medical_subtype_label($c['claim_subtype'] ?? null)) ?></td>
                     <td><?= e(fmt_date($c['treatment_date'])) ?></td>
                     <td><?= e(fmt_date($c['created_at'])) ?></td>
                     <td class="num"><?= e(money($c['total_amount'], false)) ?>
@@ -118,7 +122,7 @@ require __DIR__ . '/../components/layout_start.php';
         <button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button>
     </div>
     <form id="claimForm" class="mc-drawer__body" action="<?= e(url('controller/medicalBillClaim.php')) ?>" enctype="multipart/form-data" novalidate
-          data-per-claim="<?= e($rule['per_claim_limit'] ?? '') ?>" data-remaining="<?= e($remaining) ?>">
+          data-per-claim="<?= e($rule['per_claim_limit'] ?? '') ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
         <?php require __DIR__ . '/../components/medical_form_fields.php'; ?>
         <p class="mc-drawer__error" id="claimError" role="alert"></p>
     </form>

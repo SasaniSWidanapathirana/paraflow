@@ -44,15 +44,22 @@ $checks = [];
 if ($isMedical) {
     $rule = $rm->activeBenefitRule() ?? ['annual_limit' => 0, 'per_claim_limit' => 0, 'max_claim_age_days' => 0];
     $year = (int)date('Y', strtotime($medical['treatment_date']));
-    $usage = $rm->benefitUsage((int)$request['submitted_by'], $year);
+    $subtype = $medical['claim_subtype'] ?? 'OPD';
+    $annualLimit = subtype_annual_limit($rule, $subtype);
+    $usage = $rm->benefitUsage((int)$request['submitted_by'], $year, $subtype);
     $others = $usage['approved'] + $usage['pending'] - (in_array($request['status'], ['In Review', 'Returned'], true) ? (float)$medical['claim_amount'] : 0);
-    $remaining = (float)$rule['annual_limit'] - $others;
+    $remaining = $annualLimit - $others;
+    // Per sub type limits for the correction form; the claim being corrected does not count against itself
+    $subLimits = [];
+    foreach ($rm->benefitSummary((int)$request['submitted_by'], $year, $rule) as $subKey => $s) {
+        $subLimits[$subKey] = ['label' => medical_subtype_label($subKey), 'annual' => $s['limit'], 'remaining' => $subKey === $subtype ? max(0, $remaining) : $s['remaining']];
+    }
     $ageDays = (int)floor((strtotime(substr($request['created_at'], 0, 10)) - strtotime($medical['treatment_date'])) / 86400);
     $hasReceipt = (bool)array_filter($files, fn($f) => $f['attachment_type'] === 'Medical Receipt');
     $checks = [
         [$hasReceipt ? 'ok' : 'bad', $hasReceipt ? 'Bill / receipt attached' : 'No receipt attached'],
         [(float)$medical['claim_amount'] <= (float)$rule['per_claim_limit'] ? 'ok' : 'warn', 'Per-claim limit ' . money($rule['per_claim_limit']) . ' — claimed ' . money($medical['claim_amount'])],
-        [(float)$medical['claim_amount'] <= $remaining ? 'ok' : 'warn', 'Yearly benefit remaining before this claim: ' . money(max(0, $remaining)) . ' of ' . money($rule['annual_limit'])],
+        [(float)$medical['claim_amount'] <= $remaining ? 'ok' : 'warn', medical_subtype_label($subtype) . ' yearly benefit remaining before this claim: ' . money(max(0, $remaining)) . ' of ' . money($annualLimit)],
         [$ageDays <= (int)$rule['max_claim_age_days'] ? 'ok' : 'bad', "Submitted {$ageDays} day(s) after treatment (limit {$rule['max_claim_age_days']} days)"],
     ];
 } else {
@@ -73,7 +80,7 @@ $extraJs = [];
 if ($canCorrect) {
     $correcting = true;
     if ($isMedical) {
-        $mf = ['title' => $request['title'], 'treatment_date' => $medical['treatment_date'], 'amount' => $medical['claim_amount'], 'description' => $medical['description']];
+        $mf = ['claim_subtype' => $subtype, 'title' => $request['title'], 'treatment_date' => $medical['treatment_date'], 'amount' => $medical['claim_amount'], 'description' => $medical['description']];
         $currentFiles = array_filter($files, fn($f) => $f['document_group'] === 'receipt');
         $extraJs[] = 'medicalClaim.js';
     } else {
@@ -128,6 +135,7 @@ require __DIR__ . '/../components/layout_start.php';
             <div class="panel-body">
                 <dl class="facts">
                     <?php if ($isMedical): ?>
+                        <dt>Claim type</dt><dd><?= e(medical_subtype_label($subtype)) ?></dd>
                         <dt>Treatment date</dt><dd><?= e(fmt_date($medical['treatment_date'])) ?></dd>
                         <dt>Claim amount</dt><dd><?= e(money($medical['claim_amount'])) ?></dd>
                         <dt>Eligible amount</dt><dd><?= $medical['eligible_amount'] !== null ? e(money($medical['eligible_amount'])) : '<span class="muted">Set by HR / Finance during review</span>' ?></dd>
@@ -304,7 +312,7 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     <?php if ($isMedical): ?>
     <form id="claimForm" class="mc-drawer__body" data-pending="Resubmitting the corrected claim" novalidate
-          data-per-claim="<?= e($rule['per_claim_limit']) ?>" data-remaining="<?= e(max(0, $remaining)) ?>">
+          data-per-claim="<?= e($rule['per_claim_limit']) ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
         <?php if ($lastReturn): ?><div class="notice notice--warn"><b>Reviewer feedback:</b> <?= e($lastReturn['comment']) ?></div><?php endif; ?>
         <?php require __DIR__ . '/../components/medical_form_fields.php'; ?>
     <?php else: ?>

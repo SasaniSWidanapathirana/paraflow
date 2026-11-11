@@ -185,7 +185,7 @@ final class RequestModel
     {
         return $this->all(
             "SELECT r.request_id, r.reference_no, r.title, r.total_amount, r.status, r.created_at, r.submission_cycle,
-                    mc.treatment_date, mc.eligible_amount, ws.step_name AS current_step_name
+                    mc.claim_subtype, mc.treatment_date, mc.eligible_amount, ws.step_name AS current_step_name
              FROM requests r
              JOIN medical_claims mc ON mc.request_id = r.request_id
              LEFT JOIN workflow_steps ws ON ws.step_id = r.current_step_id
@@ -288,18 +288,35 @@ final class RequestModel
         return $this->one('SELECT * FROM medical_benefit_rules WHERE is_active = 1 AND effective_from <= CURDATE() ORDER BY effective_from DESC LIMIT 1');
     }
 
-    /** Medical benefit use this year: approved (eligible amount) and still pending. */
-    public function benefitUsage(int $userId, int $year): array
+    /** Medical benefit use this year: approved (eligible amount) and still pending. Optionally for one sub type. */
+    public function benefitUsage(int $userId, int $year, ?string $subtype = null): array
     {
         $row = $this->one(
             "SELECT
                 COALESCE(SUM(CASE WHEN r.status = 'Approved' THEN COALESCE(mc.eligible_amount, mc.claim_amount) END), 0) AS approved,
                 COALESCE(SUM(CASE WHEN r.status IN ('In Review','Returned') THEN mc.claim_amount END), 0) AS pending
              FROM requests r JOIN medical_claims mc ON mc.request_id = r.request_id
-             WHERE r.submitted_by = ? AND YEAR(mc.treatment_date) = ?",
-            [$userId, $year]
+             WHERE r.submitted_by = ? AND YEAR(mc.treatment_date) = ? AND (? IS NULL OR mc.claim_subtype = ?)",
+            [$userId, $year, $subtype, $subtype]
         );
         return ['approved' => (float)$row['approved'], 'pending' => (float)$row['pending']];
+    }
+
+    /** Per sub type: yearly limit, approved, pending and remaining benefit. */
+    public function benefitSummary(int $userId, int $year, ?array $rule): array
+    {
+        $out = [];
+        foreach (array_keys(MEDICAL_SUBTYPES) as $subtype) {
+            $use = $this->benefitUsage($userId, $year, $subtype);
+            $limit = subtype_annual_limit($rule, $subtype);
+            $out[$subtype] = [
+                'limit'     => $limit,
+                'approved'  => $use['approved'],
+                'pending'   => $use['pending'],
+                'remaining' => max(0, $limit - $use['approved'] - $use['pending']),
+            ];
+        }
+        return $out;
     }
 
     /* ---------- notifications ---------- */

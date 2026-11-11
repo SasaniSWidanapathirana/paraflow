@@ -3,13 +3,22 @@
  * Medical claim fields, shared by the New Claim drawer and the Correct & Resubmit drawer.
  * Expects: $user, $rule, $remaining. Optional: $mf (current values), $correcting (bool), $currentFiles (attachments).
  */
-$mf = $mf ?? ['title' => '', 'treatment_date' => '', 'amount' => '', 'description' => ''];
+$mf = $mf ?? ['claim_subtype' => '', 'title' => '', 'treatment_date' => '', 'amount' => '', 'description' => ''];
 $correcting = $correcting ?? false;
 $maxAge = (int)($rule['max_claim_age_days'] ?? 60);
 ?>
 <div class="mc-drawer__field">
     <label>Employee</label>
     <input class="mc-drawer__input" value="<?= e($user['full_name'] . ' · ' . $user['employee_code'] . ' · ' . $user['department_name']) ?>" disabled>
+</div>
+<div class="mc-drawer__field">
+    <label for="mcSubtype">Claim type</label>
+    <select class="mc-drawer__input" id="mcSubtype" name="claim_subtype" required>
+        <option value="">Select claim type</option>
+        <?php foreach (MEDICAL_SUBTYPES as $subKey => $subLabel): ?>
+            <option value="<?= e($subKey) ?>" <?= ($mf['claim_subtype'] ?? '') === $subKey ? 'selected' : '' ?>><?= e($subLabel) ?></option>
+        <?php endforeach; ?>
+    </select>
 </div>
 <div class="mc-drawer__field">
     <label for="mcTitle">Claim title</label>
@@ -24,7 +33,7 @@ $maxAge = (int)($rule['max_claim_age_days'] ?? 60);
 <div class="mc-drawer__field">
     <label for="mcAmount">Claim amount (LKR)</label>
     <input class="mc-drawer__input" type="number" id="mcAmount" name="amount" min="0.01" step="0.01" placeholder="0.00" required value="<?= e($mf['amount']) ?>">
-    <p class="mc-drawer__hint" id="mcLimitHint">Per-claim limit LKR <?= number_format((float)($rule['per_claim_limit'] ?? 0), 2) ?> · Remaining this year LKR <?= number_format((float)$remaining, 2) ?></p>
+    <p class="mc-drawer__hint" id="mcLimitHint">Select a claim type to see its yearly limit and your remaining balance.</p>
 </div>
 <div class="mc-drawer__field">
     <label for="mcDescription">Brief description</label>

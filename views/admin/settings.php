@@ -30,14 +30,13 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Category</th><th>Supplier quotation</th><th class="num">Requests</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Category</th><th>Supplier quotation</th><th class="num">Requests</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($categories as $c): ?>
                 <tr>
                     <td><b><?= e($c['category_name']) ?></b></td>
                     <td><?= $c['quotation_required_above'] !== null ? 'Required above ' . e(money($c['quotation_required_above'])) : '<span class="muted">Optional</span>' ?></td>
                     <td class="num"><?= (int)$c['request_count'] ?></td>
-                    <td><span class="badge <?= (int)$c['is_active'] ? 'approved' : 'neutral' ?>"><?= (int)$c['is_active'] ? 'Active' : 'Inactive' ?></span></td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="catDrawer"
                             data-fill='<?= e(json_encode(['catDrawerTitle' => 'Edit ' . $c['category_name'], 'cName' => $c['category_name'], 'cQuote' => $c['quotation_required_above'], 'cActive' => (int)$c['is_active']])) ?>'>Edit</button></td>
                 </tr>
@@ -54,17 +53,17 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Effective from</th><th class="num">Per-claim limit</th><th class="num">Annual limit</th><th class="num">Submit within</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Effective from</th><th class="num">Per-claim limit</th><th class="num">Hospital charges (annual)</th><th class="num">OPD (annual)</th><th class="num">Submit within</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($rules as $r): ?>
                 <tr>
                     <td><?= e(fmt_date($r['effective_from'])) ?></td>
                     <td class="num"><?= e(money($r['per_claim_limit'])) ?></td>
-                    <td class="num"><?= e(money($r['annual_limit'])) ?></td>
+                    <td class="num"><?= e(money(subtype_annual_limit($r, 'Hospital'))) ?></td>
+                    <td class="num"><?= e(money(subtype_annual_limit($r, 'OPD'))) ?></td>
                     <td class="num"><?= (int)$r['max_claim_age_days'] ?> days</td>
-                    <td><span class="badge <?= (int)$r['is_active'] ? 'approved' : 'neutral' ?>"><?= (int)$r['is_active'] ? 'Active' : 'Inactive' ?></span></td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="ruleDrawer"
-                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rPer' => $r['per_claim_limit'], 'rAnnual' => $r['annual_limit'], 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from']])) ?>'>Edit</button></td>
+                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rPer' => $r['per_claim_limit'], 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from']])) ?>'>Edit</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -150,7 +149,8 @@ require __DIR__ . '/../components/layout_start.php';
     <div class="mc-drawer__header"><h2 id="ruleDrawerTitle">Benefit rule</h2><button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button></div>
     <form id="ruleForm" class="mc-drawer__body" data-pending="Saving the medical benefit rule">
         <div class="mc-drawer__field"><label for="rPer">Per-claim limit (LKR)</label><input class="mc-drawer__input" id="rPer" type="number" min="0" step="0.01" required></div>
-        <div class="mc-drawer__field"><label for="rAnnual">Annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rAnnual" type="number" min="0" step="0.01" required></div>
+        <div class="mc-drawer__field"><label for="rHospital">Hospital charges: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rHospital" type="number" min="0" step="0.01" required></div>
+        <div class="mc-drawer__field"><label for="rOpd">OPD: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rOpd" type="number" min="0" step="0.01" required></div>
         <div class="mc-drawer__field"><label for="rAge">Claims must be submitted within (days)</label><input class="mc-drawer__input" id="rAge" type="number" min="1" max="365" required></div>
         <div class="mc-drawer__field"><label for="rFrom">Effective from</label><input class="mc-drawer__input" id="rFrom" type="date" required>
             <p class="mc-drawer__hint">A new version replaces the previous rule from this date; earlier claims keep the rule they were checked against.</p></div>

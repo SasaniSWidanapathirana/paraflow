@@ -18,6 +18,9 @@ final class MedicalBillClaim
     /** Check the form against the configured benefit rule. Throws ValidationError. */
     public function validate(array $d, ?array $rule): void
     {
+        if (!array_key_exists($d['claim_subtype'] ?? '', MEDICAL_SUBTYPES)) {
+            throw new ValidationError('Select the claim type: OPD or Hospital charges.');
+        }
         if ($d['title'] === '' || mb_strlen($d['title']) > 200) {
             throw new ValidationError('Enter a claim title (up to 200 characters).');
         }
@@ -57,8 +60,8 @@ final class MedicalBillClaim
             $reference = sprintf('MC-%s-%04d', date('Y'), $id);
             $this->db->prepare('UPDATE requests SET reference_no = ? WHERE request_id = ?')->execute([$reference, $id]);
 
-            $this->db->prepare('INSERT INTO medical_claims (request_id, treatment_date, claim_amount, description) VALUES (?, ?, ?, ?)')
-                     ->execute([$id, $d['treatment_date'], $d['amount'], $d['description']]);
+            $this->db->prepare('INSERT INTO medical_claims (request_id, claim_subtype, treatment_date, claim_amount, description) VALUES (?, ?, ?, ?, ?)')
+                     ->execute([$id, $d['claim_subtype'], $d['treatment_date'], $d['amount'], $d['description']]);
 
             insert_attachment($this->db, $id, 'receipt', 'Medical Receipt', $receipt, true, $userId);
 

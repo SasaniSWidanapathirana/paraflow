@@ -11,9 +11,10 @@ $year = (int)date('Y');
 $counts  = $rm->statusCounts($user['user_id']);
 $total   = array_sum($counts);
 $rule    = $rm->activeBenefitRule();
-$limit   = (float)($rule['annual_limit'] ?? 0);
-$usage   = $rm->benefitUsage($user['user_id'], $year);
-$remaining = max(0, $limit - $usage['approved'] - $usage['pending']);
+$benefit = $rm->benefitSummary($user['user_id'], $year, $rule);
+$limit   = array_sum(array_column($benefit, 'limit'));
+$usage   = ['approved' => array_sum(array_column($benefit, 'approved')), 'pending' => array_sum(array_column($benefit, 'pending'))];
+$remaining = array_sum(array_column($benefit, 'remaining'));
 $monthly = $rm->monthlyTotals($year, $user['user_id']);
 $recent  = $rm->listForUser($user['user_id'], null, 6);
 $notes   = $rm->notifications($user['user_id'], 5);
@@ -69,6 +70,9 @@ require __DIR__ . '/../components/layout_start.php';
                 <li><span class="dot red"></span>Approved<b><?= number_format($usage['approved'], 0) ?></b></li>
                 <li><span class="dot orange"></span>In review<b><?= number_format($usage['pending'], 0) ?></b></li>
                 <li class="mt"><span class="dot grey"></span>Annual limit<b><?= number_format($limit, 0) ?></b></li>
+                <?php foreach ($benefit as $subKey => $b): ?>
+                    <li class="note"><?= e(medical_subtype_label($subKey)) ?>: LKR <?= number_format($b['remaining'], 0) ?> left of <?= number_format($b['limit'], 0) ?></li>
+                <?php endforeach; ?>
                 <li class="note">Per-claim limit LKR <?= number_format((float)($rule['per_claim_limit'] ?? 0), 0) ?> · Policy year <?= $year ?></li>
             </ul>
         </div>

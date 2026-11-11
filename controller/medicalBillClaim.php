@@ -22,6 +22,7 @@ if (!csrf_valid($_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) 
 }
 
 $data = [
+    'claim_subtype'  => trim((string)($_POST['claim_subtype'] ?? '')),
     'title'          => trim((string)($_POST['title'] ?? '')),
     'treatment_date' => trim((string)($_POST['treatment_date'] ?? '')),
     'amount'         => trim((string)($_POST['amount'] ?? '')),

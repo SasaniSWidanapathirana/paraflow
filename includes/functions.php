@@ -30,6 +30,24 @@ const ROLE_NAMES = [
 const TYPE_MEDICAL  = 1;
 const TYPE_PURCHASE = 2;
 
+/** Sub types of a medical claim: stored value => label shown to users. */
+const MEDICAL_SUBTYPES = ['OPD' => 'OPD', 'Hospital' => 'Hospital charges'];
+
+function medical_subtype_label(?string $subtype): string
+{
+    return MEDICAL_SUBTYPES[$subtype ?? ''] ?? '—';
+}
+
+/** Yearly limit for one medical sub type from a benefit rule (falls back to the single annual limit). */
+function subtype_annual_limit(?array $rule, string $subtype): float
+{
+    if (!$rule) {
+        return 0.0;
+    }
+    $column = $subtype === 'OPD' ? 'opd_annual_limit' : 'hospital_annual_limit';
+    return (float)($rule[$column] ?? $rule['annual_limit'] ?? 0);
+}
+
 /** One shared PDO connection per request. */
 function db(): PDO
 {
