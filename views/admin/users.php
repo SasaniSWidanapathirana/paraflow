@@ -15,31 +15,29 @@ $breadcrumb = ['Administration', 'Users & Roles'];
 $extraJs = ['admin.js'];
 require __DIR__ . '/../components/layout_start.php';
 ?>
+<link rel="stylesheet" href="/paraflow/public/css/medicalClaim.css">
 <div class="page-head">
     <div>
         <h1>Users &amp; Roles</h1>
-        <p>Create accounts, assign roles and departments, and deactivate users who leave. Deactivated users cannot sign in, but their past requests and decisions stay on record.</p>
-    </div>
-    <div class="actions">
-        <button type="button" class="btn btn--primary" data-drawer-open="userDrawer" data-user-new>
-            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add user
-        </button>
+        <p>Create accounts, assign roles and departments, and deactivate users who leave. </p>
     </div>
 </div>
 
-<div class="kpis">
+<div class="claim-toolbar">
+    <button type="button" class="claim-add" data-drawer-open="userDrawer" data-user-new id="addUserBtn"><span class="claim-add-icon">＋</span><span>Add User</span></button>
+    <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="users" placeholder="Search users..." aria-label="Search users"></label>
+</div>
+
+<!-- <div class="kpis">
     <?php foreach ($roles as $r): ?>
         <div class="kpi <?= ['', '', 'kpi--blue', 'kpi--orange', 'kpi--green', 'kpi--red'][(int)$r['role_id']] ?? '' ?>">
             <div class="kpi-icon"><?= e(initials($r['role_name'])) ?></div>
             <div><strong><?= (int)$r['user_count'] ?></strong><span><?= e($r['role_name']) ?></span><span class="sub muted" style="display:block;font-size:11px"><?= e($r['description']) ?></span></div>
         </div>
     <?php endforeach; ?>
-</div>
+</div> -->
 
 <div class="panel">
-    <div class="toolbar filter-search-toolbar">
-        <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="users" placeholder="Search name, email, code..." aria-label="Search users"></label>
-    </div>
     <div class="filter-bar">
         <div class="filter-main">
             <span class="filter-label">

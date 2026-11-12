@@ -13,17 +13,20 @@ $currentPage = 'requests';
 $breadcrumb = ['Administration', 'All Requests'];
 require __DIR__ . '/../components/layout_start.php';
 ?>
+<link rel="stylesheet" href="/paraflow/public/css/medicalClaim.css">
 <div class="page-head">
     <div>
         <h1>All Requests</h1>
-        <p>Status of every medical claim and purchase request. Administrators can view progress and history but cannot change decisions; medical receipts stay restricted to HR and Finance.</p>
+        <p>Status of every medical claim and purchase request. Administrators can view progress and history.</p>
     </div>
 </div>
 
+<div class="claim-toolbar">
+    <button type="button" class="claim-add" id="refreshBtn" onclick="location.reload()"><span class="claim-add-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/></svg></span><span>Refresh</span></button>
+    <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="all" placeholder="Search requests..." aria-label="Search requests"></label>
+</div>
+
 <div class="panel">
-    <div class="toolbar filter-search-toolbar">
-        <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="all" placeholder="Search reference, title, employee..." aria-label="Search requests"></label>
-    </div>
     <div class="filter-bar">
         <div class="filter-main">
             <span class="filter-label">
