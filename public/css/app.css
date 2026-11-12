@@ -37,7 +37,7 @@
   border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: background .15s;
 }
 .btn svg { width: 16px; height: 16px; }
-.btn--primary { display:inline-flex;align-items:center;gap:12px;color:white;background:#2912e9;border:4px solid #fff;border-radius:26px;min-height:43px;padding:0 17px 0 0;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 1px 3px #b0aaf12b}
+.btn--primary { display:inline-flex;align-items:center;gap:12px;color:white;background:#2912e9;border:4px solid #fff;border-radius:26px;min-height:43px;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:0 1px 3px #b0aaf12b}
 .btn--primary:hover { background: #1e0bb9; }
 .btn--navy { background: var(--navy); color: #fff; }
 .btn--outline { background: #fff; border-color: #d6d8e6; color: var(--navy); }

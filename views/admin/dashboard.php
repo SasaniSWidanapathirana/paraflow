@@ -29,7 +29,6 @@ require __DIR__ . '/../components/layout_start.php';
         <p>Manage accounts, roles, request categories and workflow thresholds. Recorded decisions and the audit log are read-only for everyone, including administrators.</p>
     </div>
     <div class="actions">
-        <a class="btn btn--outline" href="<?= e(url('views/admin/workflows.php')) ?>">Workflows</a>
         <a class="btn btn--primary" href="<?= e(url('views/admin/users.php')) ?>">Manage users</a>
     </div>
 </div>
