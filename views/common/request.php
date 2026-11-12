@@ -5,6 +5,9 @@ require_once __DIR__ . '/../../models/RequestModel.php';
 require_once __DIR__ . '/../../models/Workflow.php';
 
 $user = require_login();
+if ($user['role_id'] === ROLE_ADMIN) {
+    redirect('views/admin/requests.php'); // administrators only view the All Requests table
+}
 $rm = new RequestModel(db());
 $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $request = $id ? $rm->find($id) : null;
@@ -99,28 +102,29 @@ $currentPage = $isOwner ? ($isMedical ? 'medical' : 'purchase') : ($user['role_i
 $breadcrumb = [$isOwner ? 'My Requests' : ($user['role_id'] === ROLE_ADMIN ? 'All Requests' : 'Approval Queue'), $request['reference_no']];
 require __DIR__ . '/../components/layout_start.php';
 ?>
-<div class="req-head">
-    <div>
-        <span class="ref"><?= e($request['reference_no']) ?> · <span class="tag <?= $isMedical ? 'tag--medical' : 'tag--purchase' ?>"><?= e($isMedical ? 'Medical Bill Claim' : 'Purchase · ' . $purchase['category_name']) ?></span></span>
-        <h1><?= e($request['title']) ?></h1>
-        <div class="meta">
-            <span>By <b><?= e($request['submitter_name']) ?></b> (<?= e($request['employee_code']) ?>, <?= e($request['department_name']) ?>)</span>
-            <span>Submitted <?= e(fmt_datetime($request['created_at'])) ?></span>
-            <span>Submission cycle <?= (int)$request['submission_cycle'] ?></span>
-            <span class="badge <?= e(status_class($request['status'])) ?>"><?= e($request['status']) ?></span>
+<link rel="stylesheet" href="/paraflow/public/css/requestDetail.css">
+
+<section class="rq-card">
+    <div class="rq-top">
+        <div class="rq-top__main">
+            <span class="rq-ref"><?= e($request['reference_no']) ?> · <span class="tag <?= $isMedical ? 'tag--medical' : 'tag--purchase' ?>"><?= e($isMedical ? 'Medical Bill Claim' : 'Purchase · ' . $purchase['category_name']) ?></span></span>
+            <h1><?= e($request['title']) ?></h1>
+            <p class="rq-meta">
+                <b><?= e($request['submitter_name']) ?></b> · <?= e($request['department_name']) ?> · Submitted <?= e(fmt_datetime($request['created_at'])) ?><?= (int)$request['submission_cycle'] > 1 ? ' · Cycle ' . (int)$request['submission_cycle'] : '' ?>
+                <span class="badge <?= e(status_class($request['status'])) ?>"><?= e($request['status']) ?></span>
+            </p>
+        </div>
+        <div class="req-amount">
+            <strong><?= e(money($request['total_amount'])) ?></strong>
+            <span><?= $isMedical ? 'Claimed amount' : 'Estimated total' ?></span>
+            <?php if ($isMedical && $medical['eligible_amount'] !== null): ?><span class="pill pill--green" style="margin-top:6px">Eligible <?= e(money($medical['eligible_amount'])) ?></span><?php endif; ?>
         </div>
     </div>
-    <div class="req-amount">
-        <strong><?= e(money($request['total_amount'])) ?></strong>
-        <span><?= $isMedical ? 'Claimed amount' : 'Estimated total' ?></span>
-        <?php if ($isMedical && $medical['eligible_amount'] !== null): ?><span class="pill pill--green" style="margin-top:6px">Eligible <?= e(money($medical['eligible_amount'])) ?></span><?php endif; ?>
+    <div class="rq-progress">
+        <?php if ($request['current_step_name']): ?><p class="rq-progress__note">Now with <b><?= e($request['current_approver_role']) ?></b></p><?php endif; ?>
+        <?php require __DIR__ . '/../components/stepper.php'; ?>
     </div>
-</div>
-
-<div class="panel">
-    <div class="panel-head">Approval Progress<?= $request['current_step_name'] ? ' · now with ' . e($request['current_approver_role']) : '' ?></div>
-    <div class="panel-body"><?php require __DIR__ . '/../components/stepper.php'; ?></div>
-</div>
+</section>
 
 <?php if ($request['status'] === 'Returned' && $lastReturn): ?>
     <div class="notice notice--warn"><b>Returned for correction by <?= e($lastReturn['acted_by_name'] ?? $lastReturn['role_name']) ?>:</b> "<?= e($lastReturn['comment']) ?>"</div>
@@ -129,176 +133,141 @@ require __DIR__ . '/../components/layout_start.php';
 <?php endif; ?>
 
 <div class="cols-main">
-    <div class="stack">
-        <div class="panel">
-            <div class="panel-head">Request Details</div>
-            <div class="panel-body">
-                <dl class="facts">
-                    <?php if ($isMedical): ?>
-                        <dt>Claim type</dt><dd><?= e(medical_subtype_label($subtype)) ?></dd>
-                        <dt>Treatment date</dt><dd><?= e(fmt_date($medical['treatment_date'])) ?></dd>
-                        <dt>Claim amount</dt><dd><?= e(money($medical['claim_amount'])) ?></dd>
-                        <dt>Eligible amount</dt><dd><?= $medical['eligible_amount'] !== null ? e(money($medical['eligible_amount'])) : '<span class="muted">Set by HR / Finance during review</span>' ?></dd>
-                        <dt>Description</dt><dd class="long"><?= e($medical['description']) ?></dd>
-                    <?php else: ?>
-                        <dt>Category</dt><dd><?= e($purchase['category_name']) ?></dd>
-                        <dt>Needed by</dt><dd><?= e(fmt_date($purchase['needed_by_date'])) ?></dd>
-                        <dt>Business justification</dt><dd class="long"><?= e($purchase['business_justification']) ?></dd>
-                    <?php endif; ?>
-                    <dt>Employee</dt><dd><?= e($request['submitter_name']) ?> · <?= e($request['employee_code']) ?></dd>
-                    <dt>Department</dt><dd><?= e($request['department_name']) ?></dd>
-                    <dt>Last updated</dt><dd><?= e(fmt_datetime($request['updated_at'])) ?></dd>
-                    <?php if ($request['completed_at']): ?><dt>Completed</dt><dd><?= e(fmt_datetime($request['completed_at'])) ?></dd><?php endif; ?>
-                </dl>
-            </div>
-        </div>
+    <section class="rq-card">
+        <h2 class="rq-h">Details</h2>
+        <dl class="facts">
+            <?php if ($isMedical): ?>
+                <dt>Claim type</dt><dd><?= e(medical_subtype_label($subtype)) ?></dd>
+                <dt>Treatment date</dt><dd><?= e(fmt_date($medical['treatment_date'])) ?></dd>
+                <dt>Description</dt><dd class="long"><?= e($medical['description']) ?></dd>
+            <?php else: ?>
+                <dt>Category</dt><dd><?= e($purchase['category_name']) ?></dd>
+                <dt>Needed by</dt><dd><?= e(fmt_date($purchase['needed_by_date'])) ?></dd>
+                <dt>Justification</dt><dd class="long"><?= e($purchase['business_justification']) ?></dd>
+            <?php endif; ?>
+        </dl>
 
         <?php if (!$isMedical): ?>
-        <div class="panel">
-            <div class="panel-head">Items</div>
-            <div class="dt-wrap">
-                <table class="dt">
-                    <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Unit price (LKR)</th><th class="num">Line total (LKR)</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($items as $i => $it): ?>
-                        <tr><td><?= $i + 1 ?></td><td><?= e($it['item_description']) ?></td><td class="num"><?= (int)$it['quantity'] ?></td>
-                            <td class="num"><?= e(money($it['estimated_unit_price'], false)) ?></td><td class="num"><?= e(money($it['line_total'], false)) ?></td></tr>
-                    <?php endforeach; ?>
-                    <tr class="no-filter"><td colspan="4" class="text-right"><b>Estimated total</b></td><td class="num"><b><?= e(money($request['total_amount'], false)) ?></b></td></tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+            <h2 class="rq-h">Items</h2>
+            <table class="rq-table">
+                <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+                <tbody>
+                <?php foreach ($items as $i => $it): ?>
+                    <tr><td><?= $i + 1 ?></td><td><?= e($it['item_description']) ?></td><td class="num"><?= (int)$it['quantity'] ?></td>
+                        <td class="num"><?= e(money($it['estimated_unit_price'], false)) ?></td><td class="num"><?= e(money($it['line_total'], false)) ?></td></tr>
+                <?php endforeach; ?>
+                <tr class="rq-table__total"><td colspan="4">Estimated total (LKR)</td><td class="num"><?= e(money($request['total_amount'], false)) ?></td></tr>
+                </tbody>
+            </table>
         <?php endif; ?>
 
-        <div class="panel">
-            <div class="panel-head">Attachments<span><?= count($files) ?> file(s)</span></div>
-            <div class="panel-body">
-                <?php if (!$files): ?><p class="muted">No files attached.</p><?php endif; ?>
-                <ul class="files">
-                    <?php foreach ($files as $f): $open = RequestModel::canOpenAttachment($user, $request, $f); ?>
-                        <li>
-                            <span class="file-ic"><?= e(strtoupper(pathinfo($f['stored_name'], PATHINFO_EXTENSION) ?: 'FILE')) ?></span>
-                            <div class="grow">
-                                <b><?= e($f['original_name']) ?></b>
-                                <small><?= e($f['attachment_type']) ?> · revision <?= (int)$f['revision_no'] ?> · cycle <?= (int)$f['cycle_no'] ?> · <?= e(number_format($f['file_size'] / 1024, 0)) ?> KB · <?= e($f['uploaded_by_name']) ?>, <?= e(fmt_datetime($f['uploaded_at'])) ?></small>
-                            </div>
-                            <?php if ($open): ?>
-                                <a class="btn btn--outline btn--sm" href="<?= e(url('controller/attachment.php?id=' . (int)$f['attachment_id'])) ?>" target="_blank" rel="noopener">Open</a>
-                            <?php else: ?>
-                                <span class="lock">🔒 Restricted to HR &amp; Finance</span>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
-        </div>
+        <h2 class="rq-h">Attachments</h2>
+        <?php if (!$files): ?><p class="muted">No files attached.</p><?php endif; ?>
+        <ul class="rq-files">
+            <?php foreach ($files as $f): $open = RequestModel::canOpenAttachment($user, $request, $f); ?>
+                <li>
+                    <span class="file-ic"><?= e(strtoupper(pathinfo($f['stored_name'], PATHINFO_EXTENSION) ?: 'FILE')) ?></span>
+                    <div class="grow">
+                        <b><?= e($f['original_name']) ?></b>
+                        <small><?= e($f['attachment_type']) ?> · <?= e(number_format($f['file_size'] / 1024, 0)) ?> KB · <?= e(fmt_date($f['uploaded_at'])) ?></small>
+                    </div>
+                    <?php if ($open): ?>
+                        <a class="btn btn--ghost btn--sm" href="<?= e(url('controller/attachment.php?id=' . (int)$f['attachment_id'])) ?>" target="_blank" rel="noopener">Open</a>
+                    <?php else: ?>
+                        <span class="lock">🔒 HR &amp; Finance only</span>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
 
-        <div class="panel">
-            <div class="panel-head">Approval Decisions</div>
-            <div class="dt-wrap">
-                <table class="dt">
-                    <thead><tr><th>Cycle</th><th>Step</th><th>Reviewer</th><th>Decision</th><th>Comment</th><th>Date</th></tr></thead>
-                    <tbody>
-                    <?php foreach ($approvals as $a): ?>
-                        <tr>
-                            <td><?= (int)$a['cycle_no'] ?></td>
-                            <td><?= e($a['step_name']) ?><span class="sub"><?= e($a['role_name']) ?></span></td>
-                            <td><?= e($a['acted_by_name'] ?? '—') ?></td>
-                            <td><span class="badge <?= e(strtolower($a['status']) === 'skipped' ? 'skipped' : status_class($a['status'])) ?>"><?= e($a['status']) ?></span></td>
-                            <td><?= e($a['comment'] ?? '—') ?></td>
-                            <td class="nowrap"><?= e(fmt_datetime($a['acted_at'])) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                    <?php if (!$approvals): ?><tr><td colspan="6" class="empty">No approval steps recorded.</td></tr><?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+        <?php if ($approvals): ?>
+            <h2 class="rq-h">Reviews</h2>
+            <ul class="rq-reviews">
+                <?php foreach ($approvals as $a): ?>
+                    <li>
+                        <div class="rq-reviews__step">
+                            <b><?= e($a['step_name']) ?></b>
+                            <small><?= e($a['role_name']) ?><?= $a['acted_by_name'] ? ' · ' . e($a['acted_by_name']) : '' ?><?= $a['acted_at'] ? ' · ' . e(fmt_datetime($a['acted_at'])) : '' ?></small>
+                            <?php if ($a['comment']): ?><p>"<?= e($a['comment']) ?>"</p><?php endif; ?>
+                        </div>
+                        <span class="badge <?= e(strtolower($a['status']) === 'skipped' ? 'skipped' : status_class($a['status'])) ?>"><?= e($a['status']) ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </section>
 
     <div class="stack">
         <?php if ($pending): ?>
-        <div class="panel">
-            <div class="panel-head">Your Decision · <?= e($pending['step_name']) ?></div>
-            <div class="panel-body">
-                <form class="form-grid" data-pending="Recording your decision">
-                    <?php if ($isMedical): ?>
-                    <div class="field">
-                        <label for="eligible">Eligible amount (LKR)</label>
-                        <input class="input" id="eligible" name="eligible_amount" type="number" min="0" step="0.01"
-                               value="<?= e(number_format((float)min($medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
-                        <p class="hint">Pre-filled from the configured limits. Adjust if only part of the claim is eligible.</p>
-                    </div>
-                    <?php endif; ?>
-                    <div class="field">
-                        <label for="comment">Comment / reason <b>*</b></label>
-                        <textarea class="textarea" id="comment" name="comment" maxlength="1000" required placeholder="Recorded in the audit trail and shown to the employee"></textarea>
-                    </div>
-                    <div class="decision-actions">
-                        <button type="submit" class="btn btn--success" name="decision" value="approve">Approve</button>
-                        <button type="submit" class="btn btn--warn" name="decision" value="return">Return</button>
-                        <button type="submit" class="btn btn--danger" name="decision" value="reject">Reject</button>
-                    </div>
-                    <p class="hint">Approve moves the request to the next applicable step. Return sends it back for correction. Reject ends it with your reason. Decisions cannot be edited afterwards.</p>
-                </form>
-            </div>
-        </div>
+        <section class="rq-card">
+            <h2 class="rq-h">Your decision · <?= e($pending['step_name']) ?></h2>
+            <form class="form-grid" data-pending="Recording your decision">
+                <?php if ($isMedical): ?>
+                <div class="field">
+                    <label for="eligible">Eligible amount (LKR)</label>
+                    <input class="input" id="eligible" name="eligible_amount" type="number" min="0" step="0.01"
+                           value="<?= e(number_format((float)min($medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
+                    <p class="hint">Pre-filled from the configured limits. Adjust if only part of the claim is eligible.</p>
+                </div>
+                <?php endif; ?>
+                <div class="field">
+                    <label for="comment">Comment / reason <b>*</b></label>
+                    <textarea class="textarea" id="comment" name="comment" maxlength="1000" required placeholder="Recorded in the audit trail and shown to the employee"></textarea>
+                </div>
+                <div class="decision-actions">
+                    <button type="submit" class="btn btn--success" name="decision" value="approve">Approve</button>
+                    <button type="submit" class="btn btn--warn" name="decision" value="return">Return</button>
+                    <button type="submit" class="btn btn--danger" name="decision" value="reject">Reject</button>
+                </div>
+            </form>
+        </section>
         <?php endif; ?>
 
         <?php if ($canCorrect): ?>
-        <div class="panel">
-            <div class="panel-head">Correct &amp; Resubmit</div>
-            <div class="panel-body stack" style="gap:10px">
-                <?php if ($lastReturn): ?>
-                    <p style="font-size:12.5px"><b><?= e($lastReturn['acted_by_name'] ?? $lastReturn['role_name']) ?></b> asked for changes:</p>
-                    <div class="comment">"<?= e($lastReturn['comment']) ?>"</div>
-                <?php endif; ?>
-                <p class="hint mt-0">Edit any detail, upload a corrected file and send it back. Your previous version, files and the reviewer's feedback stay on record.</p>
-                <button type="button" class="btn btn--primary" data-drawer-open="<?= $isMedical ? 'claimDrawer' : 'prDrawer' ?>">Correct &amp; resubmit</button>
-            </div>
-        </div>
+        <section class="rq-card">
+            <h2 class="rq-h">Correct &amp; resubmit</h2>
+            <?php if ($lastReturn): ?>
+                <p class="rq-note"><b><?= e($lastReturn['acted_by_name'] ?? $lastReturn['role_name']) ?></b> asked for changes:</p>
+                <div class="comment">"<?= e($lastReturn['comment']) ?>"</div>
+            <?php endif; ?>
+            <p class="hint">Edit any detail, upload a corrected file and send it back. Your previous version stays on record.</p>
+            <button type="button" class="btn btn--primary" data-drawer-open="<?= $isMedical ? 'claimDrawer' : 'prDrawer' ?>">Correct &amp; resubmit</button>
+        </section>
         <?php endif; ?>
 
         <?php if ($canCancel): ?>
-        <form method="POST" action="<?= e(url('controller/cancel_request.php')) ?>" class="panel panel-body" data-confirm="Cancel <?= e($request['reference_no']) ?>? Its history stays in the audit log.">
+        <form method="POST" action="<?= e(url('controller/cancel_request.php')) ?>" class="rq-card rq-cancel" data-confirm="Cancel <?= e($request['reference_no']) ?>? Its history stays in the audit log.">
             <input type="hidden" name="request_id" value="<?= (int)$id ?>">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <input type="hidden" name="back" value="detail">
-            <p class="hint mt-0" style="margin-bottom:10px">You can withdraw this request because no reviewer has decided on it yet.</p>
+            <p class="rq-note">No reviewer has decided yet, so you can withdraw this request.</p>
             <button type="submit" class="btn btn--outline">Cancel request</button>
         </form>
         <?php endif; ?>
 
-        <?php if (!$isOwner || $user['role_id'] !== ROLE_EMPLOYEE): ?>
-        <div class="panel">
-            <div class="panel-head"><?= $isMedical ? 'Eligibility Checks' : 'Rule Checks' ?></div>
-            <div class="panel-body">
+        <section class="rq-card">
+            <?php if (!$isOwner || $user['role_id'] !== ROLE_EMPLOYEE): ?>
+                <h2 class="rq-h"><?= $isMedical ? 'Eligibility' : 'Rule checks' ?></h2>
                 <ul class="checks">
                     <?php foreach ($checks as [$state, $text]): ?>
                         <li><span class="<?= e($state) ?>"><?= $state === 'ok' ? '✓' : ($state === 'warn' ? '!' : '✕') ?></span><span><?= e($text) ?></span></li>
                     <?php endforeach; ?>
                 </ul>
-            </div>
-        </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <div class="panel">
-            <div class="panel-head">Activity Timeline</div>
-            <div class="panel-body">
-                <ul class="timeline">
-                    <?php foreach ($timeline as $t): ?>
-                        <li class="t-<?= e($t['new_status'] === 'Cancelled' ? 'cancelled' : strtolower((string)$t['action'])) ?>">
-                            <b><?= e(ucwords(strtolower(str_replace('_', ' ', $t['action'])))) ?></b>
-                            <?php if ($t['old_status'] || $t['new_status']): ?><span class="muted"> · <?= e($t['old_status'] ?? '—') ?> → <?= e($t['new_status'] ?? '—') ?></span><?php endif; ?>
-                            <?php if ($t['details']): ?><p><?= e($t['details']) ?></p><?php endif; ?>
-                            <small><?= e($t['full_name'] ?? 'System') ?><?= $t['role_name'] ? ' (' . e($t['role_name']) . ')' : '' ?> · <?= e(fmt_datetime($t['created_at'])) ?></small>
-                        </li>
-                    <?php endforeach; ?>
-                    <?php if (!$timeline): ?><li><p class="muted">No activity recorded.</p></li><?php endif; ?>
-                </ul>
-            </div>
-        </div>
+            <h2 class="rq-h">Activity</h2>
+            <ul class="timeline">
+                <?php foreach ($timeline as $t): ?>
+                    <li class="t-<?= e($t['new_status'] === 'Cancelled' ? 'cancelled' : strtolower((string)$t['action'])) ?>">
+                        <b><?= e(ucwords(strtolower(str_replace('_', ' ', $t['action'])))) ?></b>
+                        <?php if ($t['old_status'] || $t['new_status']): ?><span class="muted"> · <?= e($t['old_status'] ?? '—') ?> → <?= e($t['new_status'] ?? '—') ?></span><?php endif; ?>
+                        <?php if ($t['details']): ?><p><?= e($t['details']) ?></p><?php endif; ?>
+                        <small><?= e($t['full_name'] ?? 'System') ?> · <?= e(fmt_datetime($t['created_at'])) ?></small>
+                    </li>
+                <?php endforeach; ?>
+                <?php if (!$timeline): ?><li><p class="muted">No activity recorded.</p></li><?php endif; ?>
+            </ul>
+        </section>
     </div>
 </div>
 

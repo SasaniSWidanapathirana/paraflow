@@ -8,6 +8,7 @@ $am = new AdminModel(db());
 $users = $am->users();
 $roles = $am->roles();
 $departments = $am->departments();
+$head = $am->headOfOperations();
 
 $pageTitle = 'Users & Roles';
 $currentPage = 'users';
@@ -26,6 +27,11 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="claim-toolbar">
     <button type="button" class="claim-add" data-drawer-open="userDrawer" data-user-new id="addUserBtn"><span class="claim-add-icon">＋</span><span>Add User</span></button>
     <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="users" placeholder="Search users..." aria-label="Search users"></label>
+</div>
+
+<div class="notice <?= $head ? 'notice--info' : 'notice--warn' ?>">
+    <?php if ($head): ?>Head of Operations: <b><?= e($head['full_name']) ?></b>. Only one Head of Operations is allowed, so the role cannot be given to another user until this account is changed or deactivated.
+    <?php else: ?><b>No Head of Operations assigned.</b> Purchase requests cannot be reviewed, and Workflows and Categories &amp; Rules cannot be managed, until one is set.<?php endif; ?>
 </div>
 
 <!-- <div class="kpis">
@@ -79,9 +85,9 @@ require __DIR__ . '/../components/layout_start.php';
                     <td><span class="badge <?= (int)$u['is_active'] ? 'approved' : 'neutral' ?>"><?= (int)$u['is_active'] ? 'Active' : 'Inactive' ?></span></td>
                     <td class="nowrap">
                         <button type="button" class="btn btn--outline btn--sm" data-drawer-open="userDrawer"
-                                data-user='<?= e(json_encode(['code' => $u['employee_code'], 'name' => $u['full_name'], 'email' => $u['email'], 'role' => (int)$u['role_id'], 'dept' => (int)$u['department_id'], 'position' => $u['position'], 'active' => (int)$u['is_active']])) ?>'>Edit</button>
+                                data-user='<?= e(json_encode(['id' => (int)$u['user_id'], 'code' => $u['employee_code'], 'name' => $u['full_name'], 'email' => $u['email'], 'role' => (int)$u['role_id'], 'dept' => (int)$u['department_id'], 'position' => $u['position'], 'active' => (int)$u['is_active']])) ?>'>Edit</button>
                         <?php if ((int)$u['user_id'] !== $user['user_id']): ?>
-                            <button type="button" class="btn btn--ghost btn--sm" data-pending="<?= (int)$u['is_active'] ? 'Deactivating' : 'Reactivating' ?> <?= e($u['full_name']) ?>"><?= (int)$u['is_active'] ? 'Deactivate' : 'Activate' ?></button>
+                            <button type="button" class="btn btn--ghost btn--sm" data-user-toggle='<?= e(json_encode(['id' => (int)$u['user_id'], 'name' => $u['full_name'], 'active' => (int)$u['is_active']])) ?>'><?= (int)$u['is_active'] ? 'Deactivate' : 'Activate' ?></button>
                         <?php endif; ?>
                     </td>
                 </tr>
@@ -93,22 +99,21 @@ require __DIR__ . '/../components/layout_start.php';
     <div class="dt-foot"><span data-count="users"></span><span>Users are never deleted, only deactivated, to keep the audit trail intact</span></div>
 </div>
 
-<div class="panel">
+<!-- <div class="panel">
     <div class="panel-head">Departments</div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Department</th><th class="num">Users</th><th>Head of Operations</th></tr></thead>
+            <thead><tr><th>Department</th><th class="num">Users</th></tr></thead>
             <tbody>
-            <?php foreach ($departments as $d):
-                $heads = array_filter($users, fn($u) => (int)$u['department_id'] === (int)$d['department_id'] && (int)$u['role_id'] === ROLE_HEAD); ?>
-                <tr><td><?= e($d['department_name']) ?></td><td class="num"><?= (int)$d['user_count'] ?></td>
-                    <td><?= $heads ? e(implode(', ', array_column($heads, 'full_name'))) : '<span class="pill pill--orange">No head assigned — purchase requests from this department cannot be reviewed</span>' ?></td></tr>
+            <?php foreach ($departments as $d): ?>
+                <tr><td><?= e($d['department_name']) ?></td><td class="num"><?= (int)$d['user_count'] ?></td></tr>
             <?php endforeach; ?>
             </tbody>
         </table>
     </div>
-</div>
+</div> -->
 
+<style>.mc-drawer__field[hidden]{display:none!important}</style>
 <!-- Add / edit user drawer -->
 <div class="mc-drawer-backdrop" data-backdrop-for="userDrawer" hidden></div>
 <aside class="mc-drawer" id="userDrawer" role="dialog" aria-modal="true" aria-labelledby="userDrawerTitle" hidden>
@@ -116,12 +121,15 @@ require __DIR__ . '/../components/layout_start.php';
         <h2 id="userDrawerTitle">Add User</h2>
         <button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button>
     </div>
-    <form id="userForm" class="mc-drawer__body" data-pending="Saving the user account">
+    <form id="userForm" class="mc-drawer__body" action="<?= e(url('controller/userController.php')) ?>" method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="user_id" id="uId" value="">
         <div class="mc-drawer__field"><label for="uCode">Employee code</label><input class="mc-drawer__input" id="uCode" name="employee_code" maxlength="20" required></div>
         <div class="mc-drawer__field"><label for="uName">Full name</label><input class="mc-drawer__input" id="uName" name="full_name" maxlength="120" required></div>
         <div class="mc-drawer__field"><label for="uEmail">Email</label><input class="mc-drawer__input" id="uEmail" name="email" type="email" maxlength="150" required></div>
         <div class="mc-drawer__field"><label for="uRole">Role</label>
-            <select class="mc-drawer__input" id="uRole" name="role_id" required>
+            <select class="mc-drawer__input" id="uRole" name="role_id" required data-head-id="<?= $head ? (int)$head['user_id'] : 0 ?>" data-head-role="<?= ROLE_HEAD ?>">
                 <?php foreach ($roles as $r): ?><option value="<?= (int)$r['role_id'] ?>"><?= e($r['role_name']) ?></option><?php endforeach; ?>
             </select>
         </div>
@@ -136,6 +144,7 @@ require __DIR__ . '/../components/layout_start.php';
             <p class="mc-drawer__hint">At least 8 characters. Stored only as a secure hash. The user should change it after first sign-in.</p>
         </div>
         <div class="mc-drawer__field"><label><input type="checkbox" id="uActive" name="is_active" checked> Account active</label></div>
+        <p class="mc-drawer__error" id="userError" role="alert"></p>
     </form>
     <div class="mc-drawer__footer">
         <button class="mc-drawer__submit" type="submit" form="userForm">Save user</button>

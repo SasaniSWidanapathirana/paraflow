@@ -19,18 +19,19 @@ if ($roleId === ROLE_ADMIN) {
     $menuItems = array_merge([
         ['id' => 'dashboard', 'label' => 'Dashboard',          'icon' => 'dashboard', 'url' => home_url($roleId)],
         ['id' => 'users',     'label' => 'Users & Roles',      'icon' => 'users',     'url' => url('views/admin/users.php')],
-        ['id' => 'workflows', 'label' => 'Workflows',          'icon' => 'workflow',  'url' => url('views/admin/workflows.php')],
-        ['id' => 'settings',  'label' => 'Categories & Rules', 'icon' => 'settings',  'url' => url('views/admin/settings.php')],
         ['id' => 'requests',  'label' => 'All Requests',       'icon' => 'requests',  'url' => url('views/admin/requests.php')],
     ], $common);
-    $favorites = [['All Requests', url('views/admin/requests.php')], ['Workflows', url('views/admin/workflows.php')]];
+    $favorites = [['All Requests', url('views/admin/requests.php')], ['Users & Roles', url('views/admin/users.php')]];
 } elseif (in_array($roleId, [ROLE_HR, ROLE_HEAD, ROLE_FINANCE], true)) {
     $menuItems = array_merge([
         ['id' => 'dashboard', 'label' => 'Dashboard',        'icon' => 'dashboard', 'url' => home_url($roleId)],
         ['id' => 'queue',     'label' => 'Approval Queue',   'icon' => 'queue',     'url' => url('views/reviewer/queue.php')],
         ['id' => 'history',   'label' => 'Decision History', 'icon' => 'history',   'url' => url('views/reviewer/history.php')],
-    ], $myRequests, $common);
-    $favorites = [['Approval Queue', url('views/reviewer/queue.php')], ['My Medical Claims', url('views/employee/medicalBillClaim.php')]];
+    ], $roleId === ROLE_HEAD ? [
+        ['id' => 'workflows', 'label' => 'Workflows',          'icon' => 'workflow',  'url' => url('views/admin/workflows.php')],
+        ['id' => 'settings',  'label' => 'Categories & Rules', 'icon' => 'settings',  'url' => url('views/admin/settings.php')],
+    ] : [], $myRequests, $common);
+    $favorites = [['Approval Queue', url('views/reviewer/queue.php')], $roleId === ROLE_HEAD ? ['Workflows', url('views/admin/workflows.php')] : ['My Medical Claims', url('views/employee/medicalBillClaim.php')]];
 } else {
     $menuItems = array_merge([
         ['id' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'dashboard', 'url' => home_url($roleId)],

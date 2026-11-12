@@ -1,0 +1,36 @@
+/* Request detail: few, calm white cards that match the ParaFlow theme. */
+.rq-card{background:#fff;border-radius:var(--radius);padding:20px 24px;min-width:0}
+.rq-top{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
+.rq-ref{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.3px}
+.rq-top h1{font-size:22px;color:var(--navy);margin:2px 0 8px}
+.rq-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:#5d6177}
+.rq-meta b{color:var(--navy)}
+.rq-meta .badge{margin-left:6px}
+.rq-progress{margin-top:18px;padding-top:6px;border-top:1px solid #eef0f6}
+.rq-progress__note{font-size:12px;color:#5d6177;margin-top:14px}
+.rq-progress__note b{color:var(--navy)}
+
+.rq-h{font-size:13px;font-weight:700;color:var(--navy);margin:0 0 12px}
+.rq-h:not(:first-child){border-top:1px solid #eef0f6;padding-top:18px;margin-top:20px}
+.rq-card .facts{grid-template-columns:130px 1fr}
+.rq-note{font-size:12.5px;margin-bottom:10px}
+.rq-card .hint{margin:8px 0 12px}
+.rq-card .comment{background:#fff4e8;color:#9a4a12;border-radius:10px;padding:10px 12px;font-size:12.5px}
+.rq-cancel .btn{margin-top:2px}
+
+.rq-table{width:100%;border-collapse:collapse;font-size:12px}
+.rq-table th{text-align:left;font-weight:500;color:#687080;background:#f0f1f7;padding:9px 12px;font-size:11px}
+.rq-table th:first-child{border-radius:10px 0 0 10px}.rq-table th:last-child{border-radius:0 10px 10px 0}
+.rq-table td{padding:10px 12px;border-bottom:1px solid #eef0f6;color:#34384a}
+.rq-table .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rq-table__total td{border-bottom:0;font-weight:700;color:var(--navy)}
+
+.rq-files,.rq-reviews{list-style:none;display:flex;flex-direction:column;gap:8px}
+.rq-files li{display:flex;align-items:center;gap:12px;padding:10px 12px;background:#f7f8fc;border-radius:12px}
+.rq-files .grow{flex:1;min-width:0}
+.rq-files .grow b{display:block;font-size:12.5px;color:#34384a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rq-files .grow small{color:var(--muted);font-size:11px}
+.rq-reviews li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 12px;background:#f7f8fc;border-radius:12px}
+.rq-reviews b{font-size:12.5px;color:var(--navy)}
+.rq-reviews small{display:block;font-size:11px;color:var(--muted)}
+.rq-reviews p{font-size:12px;color:#4b4f66;margin-top:4px}

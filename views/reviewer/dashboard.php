@@ -22,7 +22,7 @@ $notes = $rm->notifications($user['user_id'], 5);
 
 $intro = match ($user['role_id']) {
     ROLE_HR      => 'Check medical claims for completeness, eligibility and benefit limits, then forward them to Finance or return them for correction.',
-    ROLE_HEAD    => 'Review the purpose and necessity of purchase requests from the ' . $user['department_name'] . ' department.',
+    ROLE_HEAD    => 'Review the purpose and necessity of purchase requests from every department.',
     ROLE_FINANCE => 'Review medical reimbursement amounts and purchase requests that are above the configured finance threshold.',
 };
 

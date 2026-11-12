@@ -4,7 +4,7 @@ require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../models/AdminModel.php';
 require_once __DIR__ . '/../../includes/form_fields.php';
 
-$user = require_login([ROLE_ADMIN]);
+$user = require_login([ROLE_HEAD]);
 $am = new AdminModel(db());
 $categories = $am->categories();
 $rules = $am->benefitRules();
@@ -12,7 +12,7 @@ $types = $am->requestTypes();
 
 $pageTitle = 'Categories & Rules';
 $currentPage = 'settings';
-$breadcrumb = ['Administration', 'Categories & Rules'];
+$breadcrumb = ['Operations', 'Categories & Rules'];
 $extraJs = ['admin.js'];
 require __DIR__ . '/../components/layout_start.php';
 ?>

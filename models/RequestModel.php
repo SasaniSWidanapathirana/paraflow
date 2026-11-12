@@ -111,8 +111,8 @@ final class RequestModel
         if (!in_array($user['role_id'], $roles, true)) {
             return false;
         }
-        // Department heads only see their own department's requests
-        return $user['role_id'] !== ROLE_HEAD || (int)$request['submitter_department_id'] === $user['department_id'];
+        // There is a single Head of Operations, who reviews requests from every department
+        return true;
     }
 
     /** Sensitive (medical) files: owner, HR and Finance only. Others: any viewer. */
@@ -141,9 +141,6 @@ final class RequestModel
             [$request['request_id'], $request['current_step_id']]
         );
         if (!$row || (int)$row['approver_role_id'] !== $user['role_id']) {
-            return null;
-        }
-        if ($user['role_id'] === ROLE_HEAD && (int)$request['submitter_department_id'] !== $user['department_id']) {
             return null;
         }
         return $row;
@@ -226,10 +223,6 @@ final class RequestModel
                 FROM v_pending_queue q JOIN requests r ON r.request_id = q.request_id
                 WHERE q.approver_role_id = ?';
         $params = [$user['role_id']];
-        if ($user['role_id'] === ROLE_HEAD) {
-            $sql .= ' AND q.submitter_department_id = ?';
-            $params[] = $user['department_id'];
-        }
         return $this->all($sql . ' ORDER BY q.updated_at ASC', $params);
     }
 

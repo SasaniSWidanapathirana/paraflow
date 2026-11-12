@@ -3,14 +3,14 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../models/AdminModel.php';
 
-$user = require_login([ROLE_ADMIN]);
+$user = require_login([ROLE_HEAD]);
 $am = new AdminModel(db());
 $workflows = $am->workflows();
 $roles = $am->roles();
 
 $pageTitle = 'Workflows';
 $currentPage = 'workflows';
-$breadcrumb = ['Administration', 'Workflows'];
+$breadcrumb = ['Operations', 'Workflows'];
 $extraJs = ['admin.js'];
 require __DIR__ . '/../components/layout_start.php';
 ?>

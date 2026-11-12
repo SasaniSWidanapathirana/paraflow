@@ -23,6 +23,79 @@ final class AdminModel
         );
     }
 
+    public function findUser(int $userId): ?array
+    {
+        return $this->all('SELECT user_id, role_id, is_active FROM users WHERE user_id = ?', [$userId])[0] ?? null;
+    }
+
+    /** True when another account already uses this email or employee code. */
+    public function userValueTaken(string $column, string $value, ?int $exceptId = null): bool
+    {
+        if (!in_array($column, ['email', 'employee_code'], true)) {
+            throw new InvalidArgumentException('Unknown column.');
+        }
+        $rows = $this->all("SELECT user_id FROM users WHERE $column = ? AND user_id <> ? LIMIT 1", [$value, (int)$exceptId]);
+        return (bool)$rows;
+    }
+
+    public function roleExists(int $roleId): bool
+    {
+        return (bool)$this->all('SELECT role_id FROM roles WHERE role_id = ?', [$roleId]);
+    }
+
+    public function departmentExists(int $departmentId): bool
+    {
+        return (bool)$this->all('SELECT department_id FROM departments WHERE department_id = ?', [$departmentId]);
+    }
+
+    /** Create (no $userId) or update a user. Password is only used when creating. */
+    public function saveUser(?int $userId, array $d): int
+    {
+        $parts = preg_split('/\s+/', trim($d['full_name'])) ?: [];
+        $first = array_shift($parts) ?? '';
+        $last  = $parts ? implode(' ', $parts) : '';
+        if ($userId === null) {
+            $st = $this->db->prepare(
+                'INSERT INTO users (employee_code, full_name, first_name, last_name, email, password_hash, role_id, department_id, position, is_active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            );
+            $st->execute([$d['employee_code'], $d['full_name'], $first, $last, $d['email'], password_hash($d['password'], PASSWORD_DEFAULT),
+                          $d['role_id'], $d['department_id'], $d['position'] ?: null, $d['is_active']]);
+            return (int)$this->db->lastInsertId();
+        }
+        $st = $this->db->prepare(
+            'UPDATE users SET employee_code = ?, full_name = ?, first_name = ?, last_name = ?, email = ?, role_id = ?, department_id = ?, position = ?, is_active = ?
+             WHERE user_id = ?'
+        );
+        $st->execute([$d['employee_code'], $d['full_name'], $first, $last, $d['email'], $d['role_id'], $d['department_id'], $d['position'] ?: null, $d['is_active'], $userId]);
+        return $userId;
+    }
+
+    public function setUserActive(int $userId, bool $active): void
+    {
+        $this->db->prepare('UPDATE users SET is_active = ? WHERE user_id = ?')->execute([$active ? 1 : 0, $userId]);
+    }
+
+    /** The single active Head of Operations, or null. */
+    public function headOfOperations(): ?array
+    {
+        $rows = $this->all('SELECT user_id, full_name FROM users WHERE role_id = ? AND is_active = 1 ORDER BY user_id LIMIT 1', [ROLE_HEAD]);
+        return $rows[0] ?? null;
+    }
+
+    /** Only one active Head of Operations may exist. Call before saving a user's role or active flag. */
+    public function canAssignRole(int $roleId, bool $isActive, ?int $userId = null): bool
+    {
+        if ($roleId !== ROLE_HEAD || !$isActive) {
+            return true;
+        }
+        $current = $userId !== null ? $this->findUser($userId) : null;
+        if ($current && (int)$current['role_id'] === ROLE_HEAD && (int)$current['is_active'] === 1) {
+            return true; // already the head: keeping the role is not a new assignment
+        }
+        return $this->headOfOperations() === null;
+    }
+
     public function roles(): array
     {
         return $this->all(

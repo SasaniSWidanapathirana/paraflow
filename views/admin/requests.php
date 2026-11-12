@@ -65,8 +65,7 @@ require __DIR__ . '/../components/layout_start.php';
             </tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
-                <tr class="row-link" tabindex="0" data-href="<?= e(url('views/common/request.php?id=' . (int)$r['request_id'])) ?>"
-                    data-ref="<?= e($r['reference_no']) ?>" data-type="<?= e($r['type_name']) ?>" data-who="<?= e($r['submitter_name']) ?>" data-dept="<?= e($r['department_name']) ?>"
+                <tr data-ref="<?= e($r['reference_no']) ?>" data-type="<?= e($r['type_name']) ?>" data-who="<?= e($r['submitter_name']) ?>" data-dept="<?= e($r['department_name']) ?>"
                     data-amount="<?= e($r['total_amount']) ?>" data-status="<?= e($r['status']) ?>" data-created="<?= e($r['created_at']) ?>">
                     <td class="ref"><?= e($r['reference_no']) ?><span class="sub" style="font-weight:400"><?= e($r['title']) ?></span></td>
                     <td><span class="tag <?= (int)$r['request_type_id'] === TYPE_MEDICAL ? 'tag--medical' : 'tag--purchase' ?>"><?= e($r['type_name']) ?></span></td>
@@ -82,6 +81,6 @@ require __DIR__ . '/../components/layout_start.php';
         </table>
     </div>
     <div class="empty" data-empty="all" hidden>No requests match.</div>
-    <div class="dt-foot"><span data-count="all"></span><span>Click a row for full progress and audit history</span></div>
+    <div class="dt-foot"><span data-count="all"></span><span></span></div>
 </div>
 <?php require __DIR__ . '/../components/layout_end.php'; ?>

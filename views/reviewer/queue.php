@@ -15,7 +15,7 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="page-head">
     <div>
         <h1>Approval Queue</h1>
-        <p>Requests waiting at a step assigned to the <b><?= e($user['role_name']) ?></b> role<?= $user['role_id'] === ROLE_HEAD ? ' for the ' . e($user['department_name']) . ' department' : '' ?>. Oldest first. Open a request to review its details and record a decision.</p>
+        <p>Requests waiting at a step assigned to the <b><?= e($user['role_name']) ?></b> role. Oldest first. Open a request to review its details and record a decision.</p>
     </div>
 </div>
 
