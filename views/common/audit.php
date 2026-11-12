@@ -57,9 +57,8 @@ require __DIR__ . '/../components/layout_start.php';
             </tr></thead>
             <tbody>
             <?php foreach ($rows as $r): ?>
-                <tr class="<?= $r['request_id'] && !$isAdmin ? 'row-link' : '' ?>" tabindex="0" data-action="<?= e($r['action']) ?>"
-                    data-time="<?= e($r['created_at']) ?>" data-ref="<?= e($r['reference_no'] ?? '') ?>" data-user="<?= e($r['full_name'] ?? '') ?>"
-                    <?= $r['request_id'] && !$isAdmin ? 'data-href="' . e(url('views/common/request.php?id=' . (int)$r['request_id'])) . '"' : '' ?>>
+                <tr data-action="<?= e($r['action']) ?>"
+                    data-time="<?= e($r['created_at']) ?>" data-ref="<?= e($r['reference_no'] ?? '') ?>" data-user="<?= e($r['full_name'] ?? '') ?>">
                     <td class="nowrap"><?= e(date('d M Y, H:i:s', strtotime($r['created_at']))) ?></td>
                     <td class="ref"><?= e($r['reference_no'] ?? '—') ?></td>
                     <td><span class="pill <?= match ($r['action']) { 'APPROVED' => 'pill--green', 'REJECTED', 'CANCELLED' => 'pill--red', 'RETURNED' => 'pill--orange', default => '' } ?>"><?= e($r['action']) ?></span></td>

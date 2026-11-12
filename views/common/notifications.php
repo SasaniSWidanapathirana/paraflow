@@ -7,9 +7,14 @@ $user = require_login();
 $notes = (new RequestModel(db()))->notifications($user['user_id'], 300);
 $types = array_count_values(array_column($notes, 'notif_type'));
 $unread = count(array_filter($notes, fn($n) => !(int)$n['is_read']));
+$svg = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' . $d . '</svg>';
 $icon = [
-    'Correction Requested' => ['warn', '!'], 'Approved' => ['ok', '✓'], 'Rejected' => ['bad', '✕'],
-    'Pending Approval' => ['info-ic', '→'], 'New Request' => ['info-ic', '+'], 'Info' => ['info-ic', 'i'],
+    'Correction Requested' => ['warn', $svg('<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4M12 17.5v.01"/>')],
+    'Approved'             => ['ok',   $svg('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>')],
+    'Rejected'             => ['bad',  $svg('<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>')],
+    'Pending Approval'     => ['info', $svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')],
+    'New Request'          => ['info', $svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>')],
+    'Info'                 => ['info', $svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>')],
 ];
 
 $pageTitle = 'Notifications';
@@ -25,6 +30,27 @@ require __DIR__ . '/../components/layout_start.php';
 .nt-btn--primary{background:#2912e9;color:#fff}.nt-btn--primary:hover{background:#1e0bb9}
 .nt-btn--soft{background:#F1F2F7;color:#000000}.nt-btn--soft:hover{background:#e6e8f1}
 .nt-btn:disabled{opacity:.5;cursor:not-allowed}
+/* notification cards */
+.panel .dt[data-table=notes]{display:block;border:0;background:none}
+.panel .dt[data-table=notes] tbody{display:flex;flex-direction:column;gap:12px;padding:6px 4px 14px}
+.nt-card{--c:#2912e9;--bg:#f3f3ff;--bd:#dcdcfa;display:flex;align-items:center;gap:16px;position:relative;padding:16px 44px 16px 16px;background:#fbfbfd;border:1px solid #ececf3;border-radius:14px;transition:box-shadow .15s,transform .15s}
+.nt-card[hidden]{display:none!important}
+.nt-card.row-link{cursor:pointer}.nt-card.row-link:hover{box-shadow:0 6px 16px #2912e91a;transform:translateY(-1px)}
+.nt-card.warn{--c:#e8590c;--bg:#fff8ee;--bd:#fbe3c4}
+.nt-card.ok{--c:#16a34a;--bg:#f1fbf3;--bd:#cdeed6}
+.nt-card.bad{--c:#dc2626;--bg:#fff3f3;--bd:#f8d3d3}
+.nt-card.unread{background:var(--bg);border-color:var(--bd)}
+.nt-card.read{--c:#4b4f66}
+.nt-card>td{padding:0!important;border:0!important;background:none!important;width:auto!important;height:auto!important;text-align:left!important}
+.nt-card>td.nt-ic{flex:none;width:52px!important;height:52px!important;background:#fff!important;border-radius:50%;display:grid;place-items:center;color:var(--c);box-shadow:0 1px 3px #0e0e3a14}
+.nt-ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nt-body{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.nt-tag{align-self:flex-start;font:600 10px Poppins,Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--c);background:#fff;border:1px solid var(--bd);border-radius:6px;padding:2px 8px}
+.nt-card.read .nt-tag{background:#f1f2f8;border-color:#e6e8f1}
+.nt-title{font:600 15px Poppins,Arial,sans-serif;color:var(--navy,#13135e)}
+.nt-msg{font-size:12.5px;color:#4b4f66;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nt-time{font-size:11.5px;color:#2912e9}.nt-card.read .nt-time{color:#8a8ea5}
+.nt-card>td.nt-dot{position:absolute;right:16px;top:50%;margin-top:-6px;width:12px!important;height:12px!important;border-radius:50%;background:#2912e9!important;box-shadow:0 0 0 4px #2912e91f}
 </style>
 <div class="page-head">
     <div>
@@ -67,17 +93,17 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     <table class="dt" data-table="notes">
         <tbody>
-        <?php foreach ($notes as $n): [$cls, $sym] = $icon[$n['notif_type']] ?? ['info-ic', 'i']; ?>
-            <tr class="<?= $n['request_id'] ? 'row-link' : '' ?>" data-type="<?= e($n['notif_type']) ?>" tabindex="0"
+        <?php foreach ($notes as $n): [$cls, $ico] = $icon[$n['notif_type']] ?? ['info', $icon['Info'][1]]; $isNew = !(int)$n['is_read']; ?>
+            <tr class="nt-card <?= e($cls) ?> <?= $isNew ? 'unread' : 'read' ?> <?= $n['request_id'] ? 'row-link' : '' ?>" data-type="<?= e($n['notif_type']) ?>" tabindex="0"
                 <?= $n['request_id'] ? 'data-href="' . e(url('views/common/request.php?id=' . (int)$n['request_id'])) . '"' : '' ?>>
-                <td style="width:56px"><span class="n-icon <?= e($cls) ?>"><?= e($sym) ?></span></td>
-                <td>
-                    <b style="color:var(--navy)"><?= e($n['notif_type']) ?></b>
-                    <?php if (!(int)$n['is_read']): ?><span class="pill" style="margin-left:6px">New</span><?php endif; ?>
-                    <span class="sub" style="font-size:12.5px;color:#4b4f66"><?= e($n['message']) ?></span>
+                <td class="nt-ic"><?= $ico ?></td>
+                <td class="nt-body">
+                    <span class="nt-tag"><?= e($n['reference_no'] ?: $n['notif_type']) ?></span>
+                    <span class="nt-title"><?= e($n['notif_type']) ?></span>
+                    <span class="nt-msg"><?= e($n['message']) ?></span>
+                    <span class="nt-time"><?= e(fmt_datetime($n['created_at'])) ?></span>
                 </td>
-                <td class="nowrap muted"><?= e($n['reference_no'] ?? '') ?></td>
-                <td class="nowrap muted text-right"><?= e(fmt_datetime($n['created_at'])) ?></td>
+                <?php if ($isNew): ?><td class="nt-dot" aria-label="Unread"></td><?php endif; ?>
             </tr>
         <?php endforeach; ?>
         </tbody>

@@ -146,23 +146,10 @@ final class RequestModel
         return $row;
     }
 
-    /** Owner may cancel while In Review with no decision yet, or while Returned. */
+    /** Owner may cancel only while the request is In Review. */
     public function canCancel(array $user, array $request): bool
     {
-        if ((int)$request['submitted_by'] !== $user['user_id']) {
-            return false;
-        }
-        if ($request['status'] === 'Returned') {
-            return true;
-        }
-        if ($request['status'] !== 'In Review') {
-            return false;
-        }
-        $decided = $this->one(
-            "SELECT COUNT(*) AS n FROM request_approvals WHERE request_id = ? AND cycle_no = ? AND status <> 'Pending'",
-            [$request['request_id'], $request['submission_cycle']]
-        );
-        return (int)$decided['n'] === 0;
+        return (int)$request['submitted_by'] === $user['user_id'] && $request['status'] === 'In Review';
     }
 
     /* ---------- lists ---------- */

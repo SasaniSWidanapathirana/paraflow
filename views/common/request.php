@@ -103,28 +103,25 @@ $breadcrumb = [$isOwner ? 'My Requests' : ($user['role_id'] === ROLE_ADMIN ? 'Al
 require __DIR__ . '/../components/layout_start.php';
 ?>
 <link rel="stylesheet" href="/paraflow/public/css/requestDetail.css">
-
-<section class="rq-card">
-    <div class="rq-top">
-        <div class="rq-top__main">
-            <span class="rq-ref"><?= e($request['reference_no']) ?> · <span class="tag <?= $isMedical ? 'tag--medical' : 'tag--purchase' ?>"><?= e($isMedical ? 'Medical Bill Claim' : 'Purchase · ' . $purchase['category_name']) ?></span></span>
-            <h1><?= e($request['title']) ?></h1>
-            <p class="rq-meta">
-                <b><?= e($request['submitter_name']) ?></b> · <?= e($request['department_name']) ?> · Submitted <?= e(fmt_datetime($request['created_at'])) ?><?= (int)$request['submission_cycle'] > 1 ? ' · Cycle ' . (int)$request['submission_cycle'] : '' ?>
-                <span class="badge <?= e(status_class($request['status'])) ?>"><?= e($request['status']) ?></span>
-            </p>
-        </div>
-        <div class="req-amount">
-            <strong><?= e(money($request['total_amount'])) ?></strong>
-            <span><?= $isMedical ? 'Claimed amount' : 'Estimated total' ?></span>
-            <?php if ($isMedical && $medical['eligible_amount'] !== null): ?><span class="pill pill--green" style="margin-top:6px">Eligible <?= e(money($medical['eligible_amount'])) ?></span><?php endif; ?>
-        </div>
-    </div>
-    <div class="rq-progress">
-        <?php if ($request['current_step_name']): ?><p class="rq-progress__note">Now with <b><?= e($request['current_approver_role']) ?></b></p><?php endif; ?>
-        <?php require __DIR__ . '/../components/stepper.php'; ?>
-    </div>
-</section>
+<?php
+// small line icons used on this page
+$ic = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' . $d . '</svg>';
+$I = [
+    'doc'      => $ic('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'),
+    'docplus'  => $ic('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14h6"/>'),
+    'user'     => $ic('<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.5 3.2-5.5 7-5.5s7 2 7 5.5"/>'),
+    'calendar' => $ic('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+    'tag'      => $ic('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.2"/>'),
+    'check'    => $ic('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+    'clip'     => $ic('<path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/>'),
+    'layers'   => $ic('<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>'),
+    'pulse'    => $ic('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+    'info'     => $ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+    'ext'      => $ic('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
+    'shield'   => $ic('<path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/>'),
+    'gavel'    => $ic('<path d="m14 5 5 5M9 10l5-5M4 20l8-8M11 13l-3-3"/><path d="M13 21h8"/>'),
+];
+?>
 
 <?php if ($request['status'] === 'Returned' && $lastReturn): ?>
     <div class="notice notice--warn"><b>Returned for correction by <?= e($lastReturn['acted_by_name'] ?? $lastReturn['role_name']) ?>:</b> "<?= e($lastReturn['comment']) ?>"</div>
@@ -132,122 +129,146 @@ require __DIR__ . '/../components/layout_start.php';
     <div class="notice notice--<?= $request['status'] === 'Approved' ? 'ok' : 'err' ?>"><b>Decision reason:</b> <?= e($request['final_reason']) ?></div>
 <?php endif; ?>
 
-<div class="cols-main">
-    <section class="rq-card">
-        <h2 class="rq-h">Details</h2>
-        <dl class="facts">
-            <?php if ($isMedical): ?>
-                <dt>Claim type</dt><dd><?= e(medical_subtype_label($subtype)) ?></dd>
-                <dt>Treatment date</dt><dd><?= e(fmt_date($medical['treatment_date'])) ?></dd>
-                <dt>Description</dt><dd class="long"><?= e($medical['description']) ?></dd>
-            <?php else: ?>
-                <dt>Category</dt><dd><?= e($purchase['category_name']) ?></dd>
-                <dt>Needed by</dt><dd><?= e(fmt_date($purchase['needed_by_date'])) ?></dd>
-                <dt>Justification</dt><dd class="long"><?= e($purchase['business_justification']) ?></dd>
+<section class="rq-hero">
+    <div class="rq-hero__main">
+        <div class="rq-ref">
+            <span class="rq-ref__id"><?= e($request['reference_no']) ?></span>
+            <span class="tag <?= $isMedical ? 'tag--medical' : 'tag--purchase' ?>"><?= e($isMedical ? 'Medical Bill Claim' : 'Purchase · ' . $purchase['category_name']) ?></span>
+        </div>
+        <h1><?= e($request['title']) ?></h1>
+        <div class="rq-by">
+            <b><?= e($request['submitter_name']) ?></b>
+            <span>· <?= e($request['department_name']) ?></span>
+            <span>· Submitted <?= e(fmt_datetime($request['created_at'])) ?><?= (int)$request['submission_cycle'] > 1 ? ' · Cycle ' . (int)$request['submission_cycle'] : '' ?></span>
+            <span class="badge <?= e(status_class($request['status'])) ?>"><?= e($request['status']) ?></span>
+        </div>
+    </div>
+    <div class="rq-hero__amount">
+        <span class="rq-hero__icon"><?= $I['docplus'] ?></span>
+        <div>
+            <span><?= $isMedical ? 'Claimed amount' : 'Estimated total' ?></span>
+            <strong><?= e(money($request['total_amount'])) ?></strong>
+            <?php if ($isMedical && $medical['eligible_amount'] !== null): ?><em>Eligible <?= e(money($medical['eligible_amount'])) ?></em><?php endif; ?>
+        </div>
+    </div>
+</section>
+
+<section class="rq-card">
+    <div class="rq-progress">
+        <?php if ($request['current_step_name']): ?><p class="rq-progress__now">Now with <b><?= e($request['current_approver_role']) ?></b></p><?php endif; ?>
+        <?php require __DIR__ . '/../components/stepper.php'; ?>
+    </div>
+
+    <div class="rq-cols">
+        <div class="rq-left">
+            <h2 class="rq-sec"><?= $I['doc'] ?>Request Details</h2>
+            <ul class="rq-rows">
+                <?php if ($isMedical): ?>
+                    <li><span class="rq-ic"><?= $I['user'] ?></span><span class="rq-k">Claim type</span><span class="rq-v"><?= e(medical_subtype_label($subtype)) ?></span></li>
+                    <li><span class="rq-ic"><?= $I['calendar'] ?></span><span class="rq-k">Treatment date</span><span class="rq-v"><?= e(fmt_date($medical['treatment_date'])) ?></span></li>
+                    <?php if ($medical['eligible_amount'] !== null): ?><li><span class="rq-ic"><?= $I['check'] ?></span><span class="rq-k">Eligible amount</span><span class="rq-v"><?= e(money($medical['eligible_amount'])) ?></span></li><?php endif; ?>
+                    <li><span class="rq-ic"><?= $I['doc'] ?></span><span class="rq-k">Description</span><span class="rq-v rq-text"><?= e($medical['description']) ?></span></li>
+                <?php else: ?>
+                    <li><span class="rq-ic"><?= $I['tag'] ?></span><span class="rq-k">Category</span><span class="rq-v"><?= e($purchase['category_name']) ?></span></li>
+                    <li><span class="rq-ic"><?= $I['calendar'] ?></span><span class="rq-k">Needed by</span><span class="rq-v"><?= e(fmt_date($purchase['needed_by_date'])) ?></span></li>
+                    <li><span class="rq-ic"><?= $I['doc'] ?></span><span class="rq-k">Justification</span><span class="rq-v rq-text"><?= e($purchase['business_justification']) ?></span></li>
+                <?php endif; ?>
+            </ul>
+
+            <?php if (!$isMedical): ?>
+                <h2 class="rq-sec"><?= $I['layers'] ?>Items</h2>
+                <table class="rq-table">
+                    <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($items as $i => $it): ?>
+                        <tr><td><?= $i + 1 ?></td><td><?= e($it['item_description']) ?></td><td class="num"><?= (int)$it['quantity'] ?></td>
+                            <td class="num"><?= e(money($it['estimated_unit_price'], false)) ?></td><td class="num"><?= e(money($it['line_total'], false)) ?></td></tr>
+                    <?php endforeach; ?>
+                    <tr class="rq-table__total"><td colspan="4">Estimated total (LKR)</td><td class="num"><?= e(money($request['total_amount'], false)) ?></td></tr>
+                    </tbody>
+                </table>
             <?php endif; ?>
-        </dl>
 
-        <?php if (!$isMedical): ?>
-            <h2 class="rq-h">Items</h2>
-            <table class="rq-table">
-                <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">Total</th></tr></thead>
-                <tbody>
-                <?php foreach ($items as $i => $it): ?>
-                    <tr><td><?= $i + 1 ?></td><td><?= e($it['item_description']) ?></td><td class="num"><?= (int)$it['quantity'] ?></td>
-                        <td class="num"><?= e(money($it['estimated_unit_price'], false)) ?></td><td class="num"><?= e(money($it['line_total'], false)) ?></td></tr>
-                <?php endforeach; ?>
-                <tr class="rq-table__total"><td colspan="4">Estimated total (LKR)</td><td class="num"><?= e(money($request['total_amount'], false)) ?></td></tr>
-                </tbody>
-            </table>
-        <?php endif; ?>
-
-        <h2 class="rq-h">Attachments</h2>
-        <?php if (!$files): ?><p class="muted">No files attached.</p><?php endif; ?>
-        <ul class="rq-files">
-            <?php foreach ($files as $f): $open = RequestModel::canOpenAttachment($user, $request, $f); ?>
-                <li>
-                    <span class="file-ic"><?= e(strtoupper(pathinfo($f['stored_name'], PATHINFO_EXTENSION) ?: 'FILE')) ?></span>
-                    <div class="grow">
-                        <b><?= e($f['original_name']) ?></b>
-                        <small><?= e($f['attachment_type']) ?> · <?= e(number_format($f['file_size'] / 1024, 0)) ?> KB · <?= e(fmt_date($f['uploaded_at'])) ?></small>
-                    </div>
-                    <?php if ($open): ?>
-                        <a class="btn btn--ghost btn--sm" href="<?= e(url('controller/attachment.php?id=' . (int)$f['attachment_id'])) ?>" target="_blank" rel="noopener">Open</a>
-                    <?php else: ?>
-                        <span class="lock">🔒 HR &amp; Finance only</span>
-                    <?php endif; ?>
-                </li>
-            <?php endforeach; ?>
-        </ul>
-
-        <?php if ($approvals): ?>
-            <h2 class="rq-h">Reviews</h2>
-            <ul class="rq-reviews">
-                <?php foreach ($approvals as $a): ?>
+            <h2 class="rq-sec"><?= $I['clip'] ?>Attachments</h2>
+            <?php if (!$files): ?><p class="muted">No files attached.</p><?php endif; ?>
+            <ul class="rq-files">
+                <?php foreach ($files as $f): $open = RequestModel::canOpenAttachment($user, $request, $f); ?>
                     <li>
-                        <div class="rq-reviews__step">
-                            <b><?= e($a['step_name']) ?></b>
-                            <small><?= e($a['role_name']) ?><?= $a['acted_by_name'] ? ' · ' . e($a['acted_by_name']) : '' ?><?= $a['acted_at'] ? ' · ' . e(fmt_datetime($a['acted_at'])) : '' ?></small>
-                            <?php if ($a['comment']): ?><p>"<?= e($a['comment']) ?>"</p><?php endif; ?>
+                        <span class="file-ic"><?= e(strtoupper(pathinfo($f['stored_name'], PATHINFO_EXTENSION) ?: 'FILE')) ?></span>
+                        <div class="grow">
+                            <b><?= e($f['original_name']) ?></b>
+                            <small><?= e($f['attachment_type']) ?> · <?= e(number_format($f['file_size'] / 1024, 0)) ?> KB · <?= e(fmt_date($f['uploaded_at'])) ?></small>
                         </div>
-                        <span class="badge <?= e(strtolower($a['status']) === 'skipped' ? 'skipped' : status_class($a['status'])) ?>"><?= e($a['status']) ?></span>
+                        <?php if ($open): ?>
+                            <a class="rq-open" href="<?= e(url('controller/attachment.php?id=' . (int)$f['attachment_id'])) ?>" target="_blank" rel="noopener"><?= $I['ext'] ?>Open</a>
+                        <?php else: ?>
+                            <span class="lock">🔒 HR &amp; Finance only</span>
+                        <?php endif; ?>
                     </li>
                 <?php endforeach; ?>
             </ul>
-        <?php endif; ?>
-    </section>
 
-    <div class="stack">
-        <?php if ($pending): ?>
-        <section class="rq-card">
-            <h2 class="rq-h">Your decision · <?= e($pending['step_name']) ?></h2>
-            <form class="form-grid" data-pending="Recording your decision">
-                <?php if ($isMedical): ?>
-                <div class="field">
-                    <label for="eligible">Eligible amount (LKR)</label>
-                    <input class="input" id="eligible" name="eligible_amount" type="number" min="0" step="0.01"
-                           value="<?= e(number_format((float)min($medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
-                    <p class="hint">Pre-filled from the configured limits. Adjust if only part of the claim is eligible.</p>
-                </div>
-                <?php endif; ?>
-                <div class="field">
-                    <label for="comment">Comment / reason <b>*</b></label>
-                    <textarea class="textarea" id="comment" name="comment" maxlength="1000" required placeholder="Recorded in the audit trail and shown to the employee"></textarea>
-                </div>
-                <div class="decision-actions">
-                    <button type="submit" class="btn btn--success" name="decision" value="approve">Approve</button>
-                    <button type="submit" class="btn btn--warn" name="decision" value="return">Return</button>
-                    <button type="submit" class="btn btn--danger" name="decision" value="reject">Reject</button>
-                </div>
-            </form>
-        </section>
-        <?php endif; ?>
-
-        <?php if ($canCorrect): ?>
-        <section class="rq-card">
-            <h2 class="rq-h">Correct &amp; resubmit</h2>
-            <?php if ($lastReturn): ?>
-                <p class="rq-note"><b><?= e($lastReturn['acted_by_name'] ?? $lastReturn['role_name']) ?></b> asked for changes:</p>
-                <div class="comment">"<?= e($lastReturn['comment']) ?>"</div>
+            <?php if ($approvals): ?>
+                <h2 class="rq-sec"><?= $I['layers'] ?>Reviews</h2>
+                <ul class="rq-reviews">
+                    <?php foreach ($approvals as $a): ?>
+                        <li>
+                            <div>
+                                <b><?= e($a['step_name']) ?></b>
+                                <small><?= e($a['role_name']) ?><?= $a['acted_by_name'] ? ' · ' . e($a['acted_by_name']) : '' ?><?= $a['acted_at'] ? ' · ' . e(fmt_datetime($a['acted_at'])) : '' ?></small>
+                                <?php if ($a['comment']): ?><p>"<?= e($a['comment']) ?>"</p><?php endif; ?>
+                            </div>
+                            <span class="badge <?= e(strtolower($a['status']) === 'skipped' ? 'skipped' : status_class($a['status'])) ?>"><?= e($a['status']) ?></span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
             <?php endif; ?>
-            <p class="hint">Edit any detail, upload a corrected file and send it back. Your previous version stays on record.</p>
-            <button type="button" class="btn btn--primary" data-drawer-open="<?= $isMedical ? 'claimDrawer' : 'prDrawer' ?>">Correct &amp; resubmit</button>
-        </section>
-        <?php endif; ?>
+        </div>
 
-        <?php if ($canCancel): ?>
-        <form method="POST" action="<?= e(url('controller/cancel_request.php')) ?>" class="rq-card rq-cancel" data-confirm="Cancel <?= e($request['reference_no']) ?>? Its history stays in the audit log.">
-            <input type="hidden" name="request_id" value="<?= (int)$id ?>">
-            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <input type="hidden" name="back" value="detail">
-            <p class="rq-note">No reviewer has decided yet, so you can withdraw this request.</p>
-            <button type="submit" class="btn btn--outline">Cancel request</button>
-        </form>
-        <?php endif; ?>
+        <aside class="rq-right">
+            <?php if ($pending): ?>
+                <div class="rq-note" id="decision">
+                    <?= $I['info'] ?>
+                    <span>This request is waiting for your decision at <b><?= e($pending['step_name']) ?></b>.</span>
+                </div>
+                <form class="rq-decision" data-pending="Recording your decision">
+                    <?php if ($isMedical): ?>
+                    <div class="field">
+                        <label for="eligible">Eligible amount (LKR)</label>
+                        <input class="input" id="eligible" name="eligible_amount" type="number" min="0" step="0.01"
+                               value="<?= e(number_format((float)min($medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
+                        <p class="hint">Pre-filled from the configured limits. Adjust if only part is eligible.</p>
+                    </div>
+                    <?php endif; ?>
+                    <div class="field">
+                        <label for="comment">Comment / reason <b>*</b></label>
+                        <textarea class="textarea" id="comment" name="comment" maxlength="1000" required placeholder="Recorded in the audit trail and shown to the employee"></textarea>
+                    </div>
+                    <div class="decision-actions">
+                        <button type="submit" class="btn btn--success" name="decision" value="approve">Approve</button>
+                        <button type="submit" class="btn btn--warn" name="decision" value="return">Return</button>
+                        <button type="submit" class="btn btn--danger" name="decision" value="reject">Reject</button>
+                    </div>
+                </form>
+            <?php endif; ?>
 
-        <section class="rq-card">
+            <?php if ($canCorrect): ?>
+                <div class="rq-note"><?= $I['info'] ?><span>A reviewer asked for changes. Edit the details, upload a corrected file and send it back. Your previous version stays on record.</span></div>
+                <button type="button" class="rq-btn rq-btn--primary" data-drawer-open="<?= $isMedical ? 'claimDrawer' : 'prDrawer' ?>">Correct &amp; resubmit</button>
+            <?php endif; ?>
+
+            <?php if ($canCancel): ?>
+                <div class="rq-note"><?= $I['info'] ?><span>No reviewer has decided yet, so you can withdraw this request.</span></div>
+                <form method="POST" action="<?= e(url('controller/cancel_request.php')) ?>" data-confirm="Cancel <?= e($request['reference_no']) ?>? Its history stays in the audit log.">
+                    <input type="hidden" name="request_id" value="<?= (int)$id ?>">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                    <input type="hidden" name="back" value="detail">
+                    <button type="submit" class="rq-btn rq-btn--outline">Cancel request</button>
+                </form>
+            <?php endif; ?>
+
             <?php if (!$isOwner || $user['role_id'] !== ROLE_EMPLOYEE): ?>
-                <h2 class="rq-h"><?= $isMedical ? 'Eligibility' : 'Rule checks' ?></h2>
+                <h2 class="rq-sec rq-sec--side"><?= $I['shield'] ?><?= $isMedical ? 'Eligibility checks' : 'Rule checks' ?></h2>
                 <ul class="checks">
                     <?php foreach ($checks as [$state, $text]): ?>
                         <li><span class="<?= e($state) ?>"><?= $state === 'ok' ? '✓' : ($state === 'warn' ? '!' : '✕') ?></span><span><?= e($text) ?></span></li>
@@ -255,7 +276,7 @@ require __DIR__ . '/../components/layout_start.php';
                 </ul>
             <?php endif; ?>
 
-            <h2 class="rq-h">Activity</h2>
+            <h2 class="rq-sec rq-sec--side"><?= $I['pulse'] ?>Activity</h2>
             <ul class="timeline">
                 <?php foreach ($timeline as $t): ?>
                     <li class="t-<?= e($t['new_status'] === 'Cancelled' ? 'cancelled' : strtolower((string)$t['action'])) ?>">
@@ -267,9 +288,9 @@ require __DIR__ . '/../components/layout_start.php';
                 <?php endforeach; ?>
                 <?php if (!$timeline): ?><li><p class="muted">No activity recorded.</p></li><?php endif; ?>
             </ul>
-        </section>
+        </aside>
     </div>
-</div>
+</section>
 
 <?php if ($canCorrect): $drawerId = $isMedical ? 'claimDrawer' : 'prDrawer'; ?>
 <!-- Correct & Resubmit drawer -->

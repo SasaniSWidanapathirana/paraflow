@@ -143,7 +143,7 @@ final class Workflow
         try {
             $st = $this->db->prepare(
                 "UPDATE requests SET status = 'Cancelled', current_step_id = NULL, completed_at = NOW()
-                 WHERE request_id = ? AND submitted_by = ? AND status IN ('In Review','Returned')"
+                 WHERE request_id = ? AND submitted_by = ? AND status = 'In Review'"
             );
             $st->execute([$request['request_id'], $userId]);
             if ($st->rowCount() !== 1) {
