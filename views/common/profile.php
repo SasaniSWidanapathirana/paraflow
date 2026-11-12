@@ -62,7 +62,7 @@ require __DIR__ . '/../components/layout_start.php';
           <div class="pf-f"><label for="mobile_phone">Mobile phone</label><input id="mobile_phone" type="tel" name="mobile_phone" maxlength="20" data-editable value="<?= e($p['mobile_phone']) ?>" disabled></div>
 
           <div class="pf-f"><label for="work_phone">Work phone</label><input id="work_phone" type="tel" name="work_phone" maxlength="20" data-editable value="<?= e($p['work_phone']) ?>" disabled></div>
-          <div class="pf-f"><label for="hod">Head of department</label><input id="hod" value="<?= e($p['head_of_department']) ?>" disabled></div>
+          <div class="pf-f"><label for="hod">Head of Operations</label><input id="hod" value="<?= e($p['head_of_department']) ?>" disabled></div>
 
           <div class="pf-f"><label for="supervisor">Supervisor</label><input id="supervisor" value="<?= e($p['supervisor']) ?>" disabled></div>
         </div>

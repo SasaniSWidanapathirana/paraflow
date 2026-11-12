@@ -30,7 +30,7 @@ if ($roleId === ROLE_ADMIN) {
     ], $roleId === ROLE_HEAD ? [
         ['id' => 'workflows', 'label' => 'Workflows',          'icon' => 'workflow',  'url' => url('views/admin/workflows.php')],
         ['id' => 'settings',  'label' => 'Categories & Rules', 'icon' => 'settings',  'url' => url('views/admin/settings.php')],
-    ] : [], $myRequests, $common);
+    ] : [], $roleId === ROLE_HEAD ? [$myRequests[0]] : $myRequests, $common);
     $favorites = [['Approval Queue', url('views/reviewer/queue.php')], $roleId === ROLE_HEAD ? ['Workflows', url('views/admin/workflows.php')] : ['My Medical Claims', url('views/employee/medicalBillClaim.php')]];
 } else {
     $menuItems = array_merge([

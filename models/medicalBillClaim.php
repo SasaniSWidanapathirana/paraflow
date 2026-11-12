@@ -16,7 +16,7 @@ final class MedicalBillClaim
     }
 
     /** Check the form against the configured benefit rule. Throws ValidationError. */
-    public function validate(array $d, ?array $rule): void
+    public function validate(array $d, ?array $rule, bool $enforceAge = true): void
     {
         if (!array_key_exists($d['claim_subtype'] ?? '', MEDICAL_SUBTYPES)) {
             throw new ValidationError('Select the claim type: OPD or Hospital charges.');
@@ -38,7 +38,7 @@ final class MedicalBillClaim
         if ($date > $today) {
             throw new ValidationError('Treatment date cannot be in the future.');
         }
-        if ($rule && $date < $today->modify('-' . (int)$rule['max_claim_age_days'] . ' days')) {
+        if ($enforceAge && $rule && $date < $today->modify('-' . (int)$rule['max_claim_age_days'] . ' days')) {
             throw new ValidationError('Claims must be submitted within ' . (int)$rule['max_claim_age_days'] . ' days of treatment.');
         }
     }
@@ -74,6 +74,44 @@ final class MedicalBillClaim
                 $this->db->rollBack();
             }
             @unlink(UPLOAD_DIR . $receipt['stored_name']);
+            throw $e;
+        }
+    }
+
+    /** Employee corrects a Returned claim and sends it back through approval (new cycle). */
+    public function resubmit(int $userId, array $request, array $d, ?array $receipt, string $note): int
+    {
+        $id = (int)$request['request_id'];
+        if ($receipt) {
+            store_upload($receipt);
+        }
+        $this->db->beginTransaction();
+        try {
+            $lock = $this->db->prepare('SELECT status FROM requests WHERE request_id = ? AND submitted_by = ? FOR UPDATE');
+            $lock->execute([$id, $userId]);
+            if ($lock->fetchColumn() !== 'Returned') {
+                throw new ValidationError('This claim is no longer waiting for your correction.');
+            }
+            $this->db->prepare('UPDATE requests SET title = ?, total_amount = ? WHERE request_id = ?')
+                     ->execute([$d['title'], $d['amount'], $id]);
+            $this->db->prepare('UPDATE medical_claims SET claim_subtype = ?, treatment_date = ?, claim_amount = ?, description = ?, eligible_amount = NULL WHERE request_id = ?')
+                     ->execute([$d['claim_subtype'], $d['treatment_date'], $d['amount'], $d['description'], $id]);
+
+            $cycle = (int)$request['submission_cycle'] + 1;
+            if ($receipt) {
+                insert_attachment($this->db, $id, 'receipt', 'Medical Receipt', $receipt, true, $userId, next_revision($this->db, $id, 'receipt'), $cycle);
+            }
+            $newCycle = (new Workflow($this->db))->restart($request, (float)$d['amount'], $userId, 'Medical claim', $note);
+
+            $this->db->commit();
+            return $newCycle;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($receipt) {
+                @unlink(UPLOAD_DIR . $receipt['stored_name']);
+            }
             throw $e;
         }
     }

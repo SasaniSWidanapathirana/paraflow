@@ -117,13 +117,9 @@ final class Workflow
 
         $this->audit($requestId, $submittedBy, 'SUBMITTED', null, 'In Review', $label . ' submitted');
 
-        // Alert every active user with the approver role (department heads: submitter's department only)
+        // Alert every active user with the approver role (the single Head of Operations covers all departments)
         $sql = 'SELECT user_id FROM users WHERE role_id = ? AND is_active = 1 AND user_id <> ?';
         $params = [$first['approver_role_id'], $submittedBy];
-        if ((int)$first['approver_role_id'] === ROLE_HEAD) {
-            $sql .= ' AND department_id = (SELECT department_id FROM users WHERE user_id = ?)';
-            $params[] = $submittedBy;
-        }
         $st = $this->db->prepare($sql);
         $st->execute($params);
         $notify = $this->db->prepare("INSERT INTO notifications (user_id, request_id, notif_type, message) VALUES (?, ?, 'Pending Approval', ?)");
@@ -159,6 +155,143 @@ final class Workflow
             }
             throw $e;
         }
+    }
+
+    /**
+     * Record a reviewer decision on the pending approval of a request.
+     * $decision: 'approve' | 'return' | 'reject'. Caller must have checked
+     * RequestModel::pendingApprovalFor and that a comment was given.
+     * Approve moves to the next applicable step, or finishes the request.
+     * Return sends it back to the submitter; Reject ends it.
+     * Returns the request's new status.
+     */
+    public function decide(array $request, array $approval, int $userId, string $decision, string $comment, ?float $eligible = null): string
+    {
+        $map = ['approve' => 'Approved', 'return' => 'Returned', 'reject' => 'Rejected'];
+        if (!isset($map[$decision])) {
+            throw new InvalidArgumentException('Unknown decision.');
+        }
+        $approvalStatus = $map[$decision];
+        $requestId = (int)$request['request_id'];
+        $reference = (string)$request['reference_no'];
+        $label = ((int)$request['request_type_id'] === TYPE_MEDICAL) ? 'Medical claim' : 'Purchase request';
+        $oldStatus = (string)$request['status'];
+
+        $this->db->beginTransaction();
+        try {
+            // Lock the pending row so two reviewers cannot decide the same step twice
+            $lock = $this->db->prepare("SELECT status FROM request_approvals WHERE approval_id = ? FOR UPDATE");
+            $lock->execute([$approval['approval_id']]);
+            if ($lock->fetchColumn() !== 'Pending') {
+                throw new RuntimeException('This step has already been decided.');
+            }
+
+            $this->db->prepare("UPDATE request_approvals SET status = ?, acted_by = ?, acted_at = NOW(), comment = ? WHERE approval_id = ?")
+                     ->execute([$approvalStatus, $userId, $comment, $approval['approval_id']]);
+
+            $notifySubmitter = null;   // [type, message]
+            $newStatus = 'In Review';
+
+            if ($decision === 'approve') {
+                if ((int)$request['request_type_id'] === TYPE_MEDICAL && $eligible !== null) {
+                    $this->db->prepare('UPDATE medical_claims SET eligible_amount = ? WHERE request_id = ?')
+                             ->execute([$eligible, $requestId]);
+                }
+                // Next applicable step after the one just approved
+                $orderSt = $this->db->prepare('SELECT step_order FROM workflow_steps WHERE step_id = ?');
+                $orderSt->execute([$approval['step_id']]);
+                $currentOrder = (int)$orderSt->fetchColumn();
+                $next = null;
+                foreach ($this->routeFor((int)$request['workflow_id'], (float)$request['total_amount']) as $step) {
+                    if ((int)$step['step_order'] > $currentOrder) {
+                        $next = $step;
+                        break;
+                    }
+                }
+                if ($next) {
+                    $this->db->prepare("UPDATE requests SET current_step_id = ? WHERE request_id = ?")
+                             ->execute([$next['step_id'], $requestId]);
+                    $this->db->prepare("INSERT INTO request_approvals (request_id, step_id, cycle_no, status) VALUES (?, ?, ?, 'Pending')")
+                             ->execute([$requestId, $next['step_id'], $request['submission_cycle']]);
+                    $find = $this->db->prepare('SELECT user_id FROM users WHERE role_id = ? AND is_active = 1 AND user_id <> ?');
+                    $find->execute([$next['approver_role_id'], $request['submitted_by']]);
+                    $notify = $this->db->prepare("INSERT INTO notifications (user_id, request_id, notif_type, message) VALUES (?, ?, 'Pending Approval', ?)");
+                    foreach ($find->fetchAll(PDO::FETCH_COLUMN) as $approverId) {
+                        $notify->execute([$approverId, $requestId, sprintf('%s %s awaiting %s', $label, $reference, $next['step_name'])]);
+                    }
+                } else {
+                    $newStatus = 'Approved';
+                    $this->db->prepare("UPDATE requests SET status = 'Approved', current_step_id = NULL, completed_at = NOW() WHERE request_id = ?")
+                             ->execute([$requestId]);
+                    $notifySubmitter = ['Approved', sprintf('%s %s was approved', $label, $reference)];
+                }
+            } elseif ($decision === 'return') {
+                $newStatus = 'Returned';
+                $this->db->prepare("UPDATE requests SET status = 'Returned', current_step_id = NULL WHERE request_id = ?")
+                         ->execute([$requestId]);
+                $notifySubmitter = ['Correction Requested', sprintf('%s %s was returned for correction: %s', $label, $reference, $comment)];
+            } else {
+                $newStatus = 'Rejected';
+                $this->db->prepare("UPDATE requests SET status = 'Rejected', current_step_id = NULL, completed_at = NOW() WHERE request_id = ?")
+                         ->execute([$requestId]);
+                $this->db->prepare("UPDATE request_approvals SET status = 'Skipped' WHERE request_id = ? AND status = 'Pending'")
+                         ->execute([$requestId]);
+                $notifySubmitter = ['Rejected', sprintf('%s %s was rejected: %s', $label, $reference, $comment)];
+            }
+
+            if ($notifySubmitter) {
+                $this->db->prepare("INSERT INTO notifications (user_id, request_id, notif_type, message) VALUES (?, ?, ?, ?)")
+                         ->execute([$request['submitted_by'], $requestId, $notifySubmitter[0], $notifySubmitter[1]]);
+            }
+
+            $this->audit($requestId, $userId, strtoupper($approvalStatus), $oldStatus, $newStatus, $comment);
+            $this->db->commit();
+            return $newStatus;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Send a Returned request back through its route as a new submission cycle:
+     * first applicable step becomes pending again and its approvers are alerted.
+     * Must run inside the caller's transaction, after the request's amount and details are updated.
+     */
+    public function restart(array $request, float $amount, int $userId, string $label, string $note): int
+    {
+        $requestId = (int)$request['request_id'];
+        $reference = (string)$request['reference_no'];
+        $cycle = (int)$request['submission_cycle'] + 1;
+
+        $route = $this->routeFor((int)$request['workflow_id'], $amount);
+        if (!$route) {
+            throw new RuntimeException('Workflow has no applicable steps.');
+        }
+        $first = $route[0];
+
+        $this->db->prepare("UPDATE requests SET status = 'In Review', current_step_id = ?, submission_cycle = ?, completed_at = NULL WHERE request_id = ?")
+                 ->execute([$first['step_id'], $cycle, $requestId]);
+        $this->db->prepare("INSERT INTO request_approvals (request_id, step_id, cycle_no, status) VALUES (?, ?, ?, 'Pending')")
+                 ->execute([$requestId, $first['step_id'], $cycle]);
+
+        $details = sprintf('Resubmitted (cycle %d): %s', $cycle, $note);
+        try {
+            $this->audit($requestId, $userId, 'RESUBMITTED', 'Returned', 'In Review', $details);
+        } catch (PDOException $e) {
+            // Older audit_log definitions may not list RESUBMITTED: fall back to SUBMITTED with the same details
+            $this->audit($requestId, $userId, 'SUBMITTED', 'Returned', 'In Review', $details);
+        }
+
+        $find = $this->db->prepare('SELECT user_id FROM users WHERE role_id = ? AND is_active = 1 AND user_id <> ?');
+        $find->execute([$first['approver_role_id'], $userId]);
+        $notify = $this->db->prepare("INSERT INTO notifications (user_id, request_id, notif_type, message) VALUES (?, ?, 'Pending Approval', ?)");
+        foreach ($find->fetchAll(PDO::FETCH_COLUMN) as $approverId) {
+            $notify->execute([$approverId, $requestId, sprintf('%s %s resubmitted (cycle %d), awaiting %s', $label, $reference, $cycle, $first['step_name'])]);
+        }
+        return $cycle;
     }
 
     public function audit(?int $requestId, ?int $userId, string $action, ?string $old, ?string $new, ?string $details): void

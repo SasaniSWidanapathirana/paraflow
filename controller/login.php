@@ -76,6 +76,8 @@ if ((int)$user['status'] !== 1) {
     $_SESSION['email']   = $user['email'];
     $_SESSION['role_id'] = $roleId;
 
+    log_auth_event((int)$user['user_id'], 'LOGIN', 'Signed in');
+
 
     // Redirect according to user role (Employee, HR Officer, Head of Operations, Finance Officer, Administrator)
     header("Location: " . home_url($roleId));

@@ -19,10 +19,11 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
 </div>
 
+<div class="claim-toolbar" style="justify-content:flex-end">
+    <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="queue" placeholder="Search reference, title, employee..." aria-label="Search queue"></label>
+</div>
+
 <div class="panel">
-    <div class="toolbar filter-search-toolbar">
-        <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="queue" placeholder="Search reference, title, employee..." aria-label="Search queue"></label>
-    </div>
     <div class="filter-bar">
         <div class="filter-main">
             <span class="filter-label">

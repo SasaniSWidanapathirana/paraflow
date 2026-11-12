@@ -53,14 +53,22 @@ function store_upload(array $upload): void
 }
 
 /** Insert the attachment row for a stored upload (first revision of its document group). */
-function insert_attachment(PDO $db, int $requestId, string $group, string $type, array $upload, bool $sensitive, int $userId): void
+function insert_attachment(PDO $db, int $requestId, string $group, string $type, array $upload, bool $sensitive, int $userId, int $revision = 1, int $cycle = 1): void
 {
     $db->prepare(
         'INSERT INTO attachments (request_id, document_group, revision_no, attachment_type, original_name, stored_name,
                                   mime_type, file_size, is_sensitive, cycle_no, uploaded_by)
-         VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, 1, ?)'
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     )->execute([
-        $requestId, $group, $type, $upload['original_name'], $upload['stored_name'],
-        $upload['mime_type'], $upload['file_size'], $sensitive ? 1 : 0, $userId,
+        $requestId, $group, $revision, $type, $upload['original_name'], $upload['stored_name'],
+        $upload['mime_type'], $upload['file_size'], $sensitive ? 1 : 0, $cycle, $userId,
     ]);
+}
+
+/** Next revision number for a document group of a request (earlier files stay on record). */
+function next_revision(PDO $db, int $requestId, string $group): int
+{
+    $st = $db->prepare('SELECT COALESCE(MAX(revision_no), 0) + 1 FROM attachments WHERE request_id = ? AND document_group = ?');
+    $st->execute([$requestId, $group]);
+    return (int)$st->fetchColumn();
 }

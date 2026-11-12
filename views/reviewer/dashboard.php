@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /**
  * Dashboard for HR Officer, Head of Operations and Finance Officer.
- * Opened through views/hr, views/department_head and views/finance.
+ * Opened through views/hr, views/head_of_operations and views/finance.
  */
 require_once __DIR__ . '/../../includes/functions.php';
 require_once __DIR__ . '/../../models/RequestModel.php';

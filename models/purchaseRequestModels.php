@@ -127,4 +127,48 @@ final class PurchaseRequest
             throw $e;
         }
     }
+
+    /** Employee corrects a Returned purchase request and sends it back through approval (new cycle). */
+    public function resubmit(int $userId, array $request, array $d, array $items, float $total, ?array $quotation, string $note): int
+    {
+        $id = (int)$request['request_id'];
+        if ($quotation) {
+            store_upload($quotation);
+        }
+        $this->db->beginTransaction();
+        try {
+            $lock = $this->db->prepare('SELECT status FROM requests WHERE request_id = ? AND submitted_by = ? FOR UPDATE');
+            $lock->execute([$id, $userId]);
+            if ($lock->fetchColumn() !== 'Returned') {
+                throw new ValidationError('This request is no longer waiting for your correction.');
+            }
+            $this->db->prepare('UPDATE requests SET title = ?, total_amount = ? WHERE request_id = ?')
+                     ->execute([$d['title'], $total, $id]);
+            $this->db->prepare('UPDATE purchase_requests SET category_id = ?, business_justification = ?, needed_by_date = ? WHERE request_id = ?')
+                     ->execute([$d['category_id'], $d['justification'], $d['needed_by'], $id]);
+
+            $this->db->prepare('DELETE FROM purchase_items WHERE request_id = ?')->execute([$id]);
+            $insertItem = $this->db->prepare('INSERT INTO purchase_items (request_id, item_description, quantity, estimated_unit_price) VALUES (?, ?, ?, ?)');
+            foreach ($items as $item) {
+                $insertItem->execute([$id, $item['description'], $item['quantity'], $item['unit_price']]);
+            }
+
+            $cycle = (int)$request['submission_cycle'] + 1;
+            if ($quotation) {
+                insert_attachment($this->db, $id, 'quotation', 'Quotation', $quotation, false, $userId, next_revision($this->db, $id, 'quotation'), $cycle);
+            }
+            $newCycle = (new Workflow($this->db))->restart($request, $total, $userId, 'Purchase request', $note);
+
+            $this->db->commit();
+            return $newCycle;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($quotation) {
+                @unlink(UPLOAD_DIR . $quotation['stored_name']);
+            }
+            throw $e;
+        }
+    }
 }

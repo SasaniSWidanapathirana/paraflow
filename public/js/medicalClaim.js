@@ -37,21 +37,21 @@
   update();
 
   form.addEventListener('submit', async e => {
-    if (form.matches('[data-pending]')) return; // correction form: not connected yet
     e.preventDefault();
     error.textContent = '';
     if (!subtype.value) { error.textContent = 'Select the claim type: OPD or Hospital charges.'; return; }
     if (!form.reportValidity()) return;
     const file = receipt.files[0];
-    if (!file) { error.textContent = 'Please attach the bill or receipt.'; return; }
-    if (!['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { error.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
-    if (file.size > 5 * 1024 * 1024) { error.textContent = 'File must be 5 MB or smaller.'; return; }
+    if (!file && form.dataset.hasReceipt !== '1') { error.textContent = 'Please attach the bill or receipt.'; return; }
+    if (file && !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { error.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
+    if (file && file.size > 5 * 1024 * 1024) { error.textContent = 'File must be 5 MB or smaller.'; return; }
 
     const result = await window.pfSubmitForm(form, error);
     if (result) {
       window.pfCloseDrawer(drawer);
       window.pfToast(result.message);
-      setTimeout(() => { location.href = location.pathname; }, 900);
+      const keep = form.querySelector('[name=request_id]') ? location.search : '';
+      setTimeout(() => { location.href = location.pathname + keep; }, 900);
     }
   });
 

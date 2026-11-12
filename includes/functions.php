@@ -59,6 +59,22 @@ function db(): PDO
     return $pdo;
 }
 
+/**
+ * Record a sign-in or sign-out in the audit log (not tied to any request).
+ * Never throws: a logging problem must not stop someone from logging in or out.
+ */
+function log_auth_event(int $userId, string $action, string $details): void
+{
+    try {
+        db()->prepare(
+            'INSERT INTO audit_log (request_id, user_id, action, old_status, new_status, details, ip_address)
+             VALUES (NULL, ?, ?, NULL, NULL, ?, ?)'
+        )->execute([$userId, $action, $details, $_SERVER['REMOTE_ADDR'] ?? null]);
+    } catch (Throwable $e) {
+        error_log('Audit ' . $action . ' not recorded: ' . $e->getMessage());
+    }
+}
+
 function url(string $path = ''): string
 {
     return BASE_URL . '/' . ltrim($path, '/');
@@ -66,7 +82,9 @@ function url(string $path = ''): string
 
 function e(mixed $value): string
 {
-    return htmlspecialchars((string)($value ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    // The role was renamed: show "Head of Operations" even where the database still says "Department Head".
+    $text = str_ireplace(['Department Head', 'Dept Head'], 'Head of Operations', (string)($value ?? ''));
+    return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function redirect(string $path): never
@@ -80,7 +98,7 @@ function home_url(int $roleId): string
 {
     return match ($roleId) {
         ROLE_HR      => url('views/hr/dashboard.php'),
-        ROLE_HEAD    => url('views/department_head/dashboard.php'),
+        ROLE_HEAD    => url('views/head_of_operations/dashboard.php'),
         ROLE_FINANCE => url('views/finance/dashboard.php'),
         ROLE_ADMIN   => url('views/admin/dashboard.php'),
         default      => url('views/employee/dashboard.php'),

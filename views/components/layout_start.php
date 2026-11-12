@@ -12,6 +12,13 @@ $flashMessages = [
     'cancelled'       => ['ok',  'Request cancelled. Its history is kept in the audit log.'],
     'not_cancellable' => ['err', 'This request can no longer be cancelled.'],
     'expired'         => ['err', 'Your session expired. Please try again.'],
+    'decided_approve' => ['ok',  'Approved. The request has moved on and the employee has been notified where needed.'],
+    'decided_return'  => ['ok',  'Returned to the employee for correction. They have been notified.'],
+    'decided_reject'  => ['ok',  'Request rejected. The employee has been notified.'],
+    'comment_required'=> ['err', 'Please enter a comment (up to 1000 characters) before deciding.'],
+    'eligible_invalid'=> ['err', 'The eligible amount must be between 0 and the claimed amount.'],
+    'decision_invalid'=> ['err', 'Choose Approve, Return or Reject.'],
+    'not_decidable'   => ['err', 'This request is not waiting for your decision any more.'],
 ];
 $flash = $flashMessages[$_GET['msg'] ?? ''] ?? null;
 ?>

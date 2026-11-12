@@ -231,7 +231,9 @@ $I = [
                     <?= $I['info'] ?>
                     <span>This request is waiting for your decision at <b><?= e($pending['step_name']) ?></b>.</span>
                 </div>
-                <form class="rq-decision" data-pending="Recording your decision">
+                <form class="rq-decision" method="POST" action="<?= e(url('controller/decision.php')) ?>">
+                    <input type="hidden" name="request_id" value="<?= (int)$request['request_id'] ?>">
+                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                     <?php if ($isMedical): ?>
                     <div class="field">
                         <label for="eligible">Eligible amount (LKR)</label>
@@ -301,16 +303,17 @@ $I = [
         <button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button>
     </div>
     <?php if ($isMedical): ?>
-    <form id="claimForm" class="mc-drawer__body" data-pending="Resubmitting the corrected claim" novalidate
-          data-per-claim="<?= e($rule['per_claim_limit']) ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
+    <form id="claimForm" class="mc-drawer__body" action="<?= e(url('controller/resubmit_request.php')) ?>" enctype="multipart/form-data" novalidate
+          data-has-receipt="<?= $currentFiles ? '1' : '' ?>" data-per-claim="<?= e($rule['per_claim_limit']) ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
         <?php if ($lastReturn): ?><div class="notice notice--warn"><b>Reviewer feedback:</b> <?= e($lastReturn['comment']) ?></div><?php endif; ?>
         <?php require __DIR__ . '/../components/medical_form_fields.php'; ?>
     <?php else: ?>
-    <form id="prForm" class="mc-drawer__body" data-pending="Resubmitting the corrected request" novalidate
+    <form id="prForm" class="mc-drawer__body" action="<?= e(url('controller/resubmit_request.php')) ?>" enctype="multipart/form-data" novalidate
           data-steps="<?= e(json_encode($prSteps)) ?>" data-items="<?= e(json_encode($prItems)) ?>" data-has-quote="<?= $currentFiles ? '1' : '' ?>">
         <?php if ($lastReturn): ?><div class="notice notice--warn"><b>Reviewer feedback:</b> <?= e($lastReturn['comment']) ?></div><?php endif; ?>
         <?php require __DIR__ . '/../components/purchase_form_fields.php'; ?>
     <?php endif; ?>
+        <input type="hidden" name="request_id" value="<?= (int)$request['request_id'] ?>">
         <div class="mc-drawer__field">
             <label for="resubmitNote">What did you change?</label>
             <textarea class="mc-drawer__textarea" id="resubmitNote" name="resubmit_note" maxlength="1000" required placeholder="Shown to the reviewer and kept in the audit trail"></textarea>
@@ -318,7 +321,7 @@ $I = [
         <p class="mc-drawer__error" id="<?= $isMedical ? 'claimError' : 'prError' ?>" role="alert"></p>
     </form>
     <div class="mc-drawer__footer">
-        <button class="mc-drawer__submit" type="submit" form="<?= $isMedical ? 'claimForm' : 'prForm' ?>">Resubmit (cycle <?= (int)$request['submission_cycle'] + 1 ?>)</button>
+        <button class="mc-drawer__submit" type="submit" form="<?= $isMedical ? 'claimForm' : 'prForm' ?>">Resubmit </button>
         <button class="mc-drawer__cancel" type="button" data-drawer-close>Cancel</button>
     </div>
 </aside>

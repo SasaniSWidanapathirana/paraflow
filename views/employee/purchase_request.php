@@ -5,7 +5,7 @@ require_once __DIR__ . '/../../models/RequestModel.php';
 require_once __DIR__ . '/../../models/purchaseRequestModels.php';
 require_once __DIR__ . '/../../models/Workflow.php';
 
-$user = require_login([ROLE_EMPLOYEE, ROLE_HR, ROLE_HEAD, ROLE_FINANCE]);
+$user = require_login([ROLE_EMPLOYEE, ROLE_HR, ROLE_FINANCE]);
 $rm = new RequestModel(db());
 $requests   = $rm->purchaseListForUser($user['user_id']);
 $categories = (new PurchaseRequest(db()))->activeCategories();

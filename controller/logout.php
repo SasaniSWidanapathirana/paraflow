@@ -1,5 +1,11 @@
 <?php
 session_start();
+require_once __DIR__ . '/../includes/functions.php';
+
+// Record the sign-out while we still know who it is
+if (!empty($_SESSION['user_id'])) {
+    log_auth_event((int)$_SESSION['user_id'], 'LOGOUT', 'Signed out');
+}
 
 // Clear all session variables
 $_SESSION = [];

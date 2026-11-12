@@ -85,14 +85,13 @@
   if (existing.length) existing.forEach(addRow); else addRow();
 
   form.addEventListener('submit', async e => {
-    if (form.matches('[data-pending]')) return; // not connected yet: app.js only validates and closes
     e.preventDefault();
     error.textContent = '';
     if (!form.reportValidity()) return;
     const t = total();
     const threshold = quoteThreshold();
     const file = quotation.files[0];
-    if (threshold !== null && t > threshold && !file) { error.textContent = 'A supplier quotation is required for this amount.'; return; }
+    if (threshold !== null && t > threshold && !file && form.dataset.hasQuote !== '1') { error.textContent = 'A supplier quotation is required for this amount.'; return; }
     if (file && !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { error.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
     if (file && file.size > 5 * 1024 * 1024) { error.textContent = 'File must be 5 MB or smaller.'; return; }
 
@@ -100,7 +99,8 @@
     if (result) {
       window.pfCloseDrawer(drawer);
       window.pfToast(result.message);
-      setTimeout(() => { location.href = location.pathname; }, 900);
+      const keep = form.querySelector('[name=request_id]') ? location.search : '';
+      setTimeout(() => { location.href = location.pathname + keep; }, 900);
     }
   });
 

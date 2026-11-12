@@ -11,6 +11,9 @@ $user = current_user();
 if (!$user) {
     json_out(['success' => false, 'message' => 'Please sign in again.'], 401);
 }
+if ($user['role_id'] === ROLE_HEAD) {
+    json_out(['success' => false, 'message' => 'The Head of Operations reviews purchase requests and cannot submit them.'], 403);
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
     json_out(['success' => false, 'message' => 'Method not allowed.'], 405);

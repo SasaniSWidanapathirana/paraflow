@@ -61,8 +61,8 @@ require __DIR__ . '/../components/layout_start.php';
                     data-time="<?= e($r['created_at']) ?>" data-ref="<?= e($r['reference_no'] ?? '') ?>" data-user="<?= e($r['full_name'] ?? '') ?>">
                     <td class="nowrap"><?= e(date('d M Y, H:i:s', strtotime($r['created_at']))) ?></td>
                     <td class="ref"><?= e($r['reference_no'] ?? '—') ?></td>
-                    <td><span class="pill <?= match ($r['action']) { 'APPROVED' => 'pill--green', 'REJECTED', 'CANCELLED' => 'pill--red', 'RETURNED' => 'pill--orange', default => '' } ?>"><?= e($r['action']) ?></span></td>
-                    <td class="nowrap"><?= e($r['old_status'] ?? '—') ?> → <?= e($r['new_status'] ?? '—') ?></td>
+                    <td><span class="pill <?= match ($r['action']) { 'APPROVED', 'LOGIN' => 'pill--green', 'REJECTED', 'CANCELLED' => 'pill--red', 'RETURNED' => 'pill--orange', default => '' } ?>"><?= e($r['action']) ?></span></td>
+                    <td class="nowrap"><?= $r['old_status'] === null && $r['new_status'] === null ? '—' : e($r['old_status'] ?? '—') . ' → ' . e($r['new_status'] ?? '—') ?></td>
                     <td><?= e($r['full_name'] ?? 'System') ?><span class="sub"><?= e($r['role_name'] ?? '') ?></span></td>
                     <td><?= e($r['details'] ?? '') ?></td>
                     <?php if ($isAdmin): ?><td class="muted nowrap"><?= e($r['ip_address'] ?? '—') ?></td><?php endif; ?>
