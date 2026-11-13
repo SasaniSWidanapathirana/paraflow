@@ -23,10 +23,20 @@ $breadcrumb = ['Dashboard', 'Administrator'];
 $extraJs = ['https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js', 'dashboard.js'];
 require __DIR__ . '/../components/layout_start.php';
 ?>
+<style>
+/* Admin dashboard: the audit panel takes the remaining screen height */
+.ad-dash{display:flex;flex-direction:column;height:calc(100vh - 120px);min-height:640px}
+.ad-dash .page-head,.ad-dash .kpis,.ad-dash .grid{flex:0 0 auto}
+.ad-dash .ad-audit{flex:1 1 auto;min-height:0;margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr)}
+.ad-dash .ad-audit>.panel{display:flex;flex-direction:column;min-height:0;overflow:hidden;margin:0}
+.ad-dash .ad-audit .dt-wrap{flex:1 1 0;min-height:0;overflow-y:auto}
+@media(max-width:1200px){.ad-dash{height:auto}.ad-dash .ad-audit>.panel{max-height:360px}}
+</style>
+<div class="ad-dash">
 <div class="page-head">
     <div>
         <h1>System Overview</h1>
-        <p>Manage accounts, roles, request categories and workflow thresholds. Recorded decisions and the audit log are read-only for everyone, including administrators.</p>
+        <p>Manage accounts & roles. Recorded decisions and the audit log are read-only for everyone, including administrators.</p>
     </div>
     <div class="actions">
         <a class="btn btn--primary" href="<?= e(url('views/admin/users.php')) ?>">Manage users</a>
@@ -61,21 +71,7 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
 </section>
 
-<div class="cols">
-    <div class="panel">
-        <div class="panel-head">Active Workflow Routes<a href="<?= e(url('views/admin/workflows.php')) ?>">Configure →</a></div>
-        <div class="panel-body stack">
-            <?php foreach ($workflows as $wf): ?>
-                <div>
-                    <b style="color:var(--navy)"><?= e($wf['workflow_name']) ?></b>
-                    <span class="pill <?= (int)$wf['is_active'] ? 'pill--green' : 'pill--grey' ?>" style="margin-left:6px"><?= (int)$wf['is_active'] ? 'Active' : 'Inactive' ?></span>
-                    <p class="muted" style="margin-top:4px">
-                        Submit → <?php foreach ($wf['steps'] as $s): ?><?= e($s['step_name']) ?> (<?= e($s['role_name']) ?><?= $s['condition_field'] ? ', if amount ' . e($s['condition_operator']) . ' ' . e(number_format((float)$s['condition_value'])) : '' ?>) → <?php endforeach; ?>Decision
-                    </p>
-                </div>
-            <?php endforeach; ?>
-        </div>
-    </div>
+<div class="ad-audit">
     <div class="panel">
         <div class="panel-head">Latest Audit Entries<a href="<?= e(url('views/common/audit.php')) ?>">Full log →</a></div>
         <div class="dt-wrap">
@@ -92,6 +88,7 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
 </div>
 
+</div>
 <script type="application/json" id="dashData"><?= json_encode([
     'status'  => [$status['Approved'], $status['In Review'], $status['Returned'], $status['Rejected'], $status['Cancelled']],
     'monthly' => ['purchase' => $monthly[TYPE_PURCHASE], 'medical' => $monthly[TYPE_MEDICAL]],

@@ -28,10 +28,11 @@ if ($roleId === ROLE_ADMIN) {
         ['id' => 'queue',     'label' => 'Approval Queue',   'icon' => 'queue',     'url' => url('views/reviewer/queue.php')],
         ['id' => 'history',   'label' => 'Decision History', 'icon' => 'history',   'url' => url('views/reviewer/history.php')],
     ], $roleId === ROLE_HEAD ? [
-        ['id' => 'workflows', 'label' => 'Workflows',          'icon' => 'workflow',  'url' => url('views/admin/workflows.php')],
+        // Workflows tab hidden for now:
+        // ['id' => 'workflows', 'label' => 'Workflows',          'icon' => 'workflow',  'url' => url('views/admin/workflows.php')],
         ['id' => 'settings',  'label' => 'Categories & Rules', 'icon' => 'settings',  'url' => url('views/admin/settings.php')],
     ] : [], $roleId === ROLE_HEAD ? [$myRequests[0]] : $myRequests, $common);
-    $favorites = [['Approval Queue', url('views/reviewer/queue.php')], $roleId === ROLE_HEAD ? ['Workflows', url('views/admin/workflows.php')] : ['My Medical Claims', url('views/employee/medicalBillClaim.php')]];
+    $favorites = [['Approval Queue', url('views/reviewer/queue.php')], $roleId === ROLE_HEAD ? ['Categories & Rules', url('views/admin/settings.php')] /* ['Workflows', url('views/admin/workflows.php')] hidden for now */ : ['My Medical Claims', url('views/employee/medicalBillClaim.php')]];
 } else {
     $menuItems = array_merge([
         ['id' => 'dashboard', 'label' => 'Dashboard', 'icon' => 'dashboard', 'url' => home_url($roleId)],

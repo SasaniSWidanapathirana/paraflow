@@ -9,7 +9,6 @@
   const hint = document.getElementById('mcLimitHint');
   const receipt = document.getElementById('mcReceipt');
   const subtype = document.getElementById('mcSubtype');
-  const perClaim = Number(form.dataset.perClaim) || 0;
   let limits = {};
   try { limits = JSON.parse(form.dataset.limits || '{}'); } catch (_) { limits = {}; }
   const fmt = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -24,13 +23,20 @@
       hint.style.color = '';
       return;
     }
-    baseHint = `Per-claim limit LKR ${fmt(perClaim)} · ${current.label} yearly limit LKR ${fmt(current.annual)} · Remaining this year LKR ${fmt(current.remaining)}`;
+    baseHint = `${current.label} yearly limit LKR ${fmt(current.annual)} · Remaining this year LKR ${fmt(current.remaining)}`;
     const v = Number(amount.value) || 0;
     const notes = [];
-    if (perClaim && v > perClaim) notes.push('above the per-claim limit');
     if (v > current.remaining) notes.push(`above your remaining ${current.label} benefit for the year`);
-    hint.textContent = notes.length ? `Note: this amount is ${notes.join(' and ')}. HR may approve a lower eligible amount.` : baseHint;
-    hint.style.color = notes.length ? '#9a4a12' : '';
+    const over = v > current.remaining + 0.004;
+    if (over) {
+      hint.textContent = current.remaining > 0
+        ? `Too high: you have LKR ${fmt(current.remaining)} left in ${current.label} for this year. Enter ${fmt(current.remaining)} or less.`
+        : `You have no ${current.label} benefit left for this year.`;
+      hint.style.color = '#c4161f';
+    } else {
+      hint.textContent = baseHint;
+      hint.style.color = '';
+    }
   }
   amount.addEventListener('input', update);
   subtype.addEventListener('change', update);
@@ -40,6 +46,14 @@
     e.preventDefault();
     error.textContent = '';
     if (!subtype.value) { error.textContent = 'Select the claim type: OPD or Hospital charges.'; return; }
+    const cur = limits[subtype.value];
+    if (cur && (Number(amount.value) || 0) > cur.remaining + 0.004) {
+      error.textContent = cur.remaining > 0
+        ? `The claim amount is above your remaining ${cur.label} benefit (LKR ${fmt(cur.remaining)}). Enter ${fmt(cur.remaining)} or less.`
+        : `You have no ${cur.label} benefit left for this year.`;
+      amount.focus();
+      return;
+    }
     if (!form.reportValidity()) return;
     const file = receipt.files[0];
     if (!file && form.dataset.hasReceipt !== '1') { error.textContent = 'Please attach the bill or receipt.'; return; }

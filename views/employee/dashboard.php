@@ -32,6 +32,19 @@ if ($latestClaim) {
     }
 }
 
+// Latest purchase request progress tracker
+$latestPurchase = $rm->listForUser($user['user_id'], TYPE_PURCHASE, 1)[0] ?? null;
+$purchaseProgress = [];
+$purchaseComment = null;
+if ($latestPurchase) {
+    $pApprovals = $rm->approvals((int)$latestPurchase['request_id']);
+    $pRoute = (new Workflow(db()))->routeFor((int)$latestPurchase['workflow_id'], (float)$latestPurchase['total_amount']);
+    $purchaseProgress = Workflow::progress($latestPurchase, $pApprovals, $pRoute);
+    foreach (array_reverse($pApprovals) as $a) {
+        if ($a['comment']) { $purchaseComment = $a; break; }
+    }
+}
+
 $attention = $counts['Returned'];
 $pageTitle = 'Dashboard';
 $currentPage = 'dashboard';
@@ -73,25 +86,24 @@ require __DIR__ . '/../components/layout_start.php';
                 <?php foreach ($benefit as $subKey => $b): ?>
                     <li class="note"><?= e(medical_subtype_label($subKey)) ?>: LKR <?= number_format($b['remaining'], 0) ?> left of <?= number_format($b['limit'], 0) ?></li>
                 <?php endforeach; ?>
-                <li class="note">Per-claim limit LKR <?= number_format((float)($rule['per_claim_limit'] ?? 0), 0) ?> · Policy year <?= $year ?></li>
+                <li class="note">Policy year <?= $year ?></li>
             </ul>
         </div>
     </div>
 
     <div class="card">
-        <div class="card-head">My Requests by Status</div>
-        <div class="donut-wrap">
-            <div class="donut">
-                <canvas id="statusChart" aria-label="Requests by status chart"></canvas>
-                <div class="donut-center"><strong><?= (int)$total ?></strong><small>Requests</small></div>
-            </div>
-            <ul class="legend compact">
-                <li><span class="dot navy"></span>Approved<b><?= (int)$counts['Approved'] ?></b></li>
-                <li><span class="dot blue"></span>In review<b><?= (int)$counts['In Review'] ?></b></li>
-                <li><span class="dot orange"></span>Returned<b><?= (int)$counts['Returned'] ?></b></li>
-                <li><span class="dot red"></span>Rejected<b><?= (int)$counts['Rejected'] ?></b></li>
-                <li><span class="dot grey"></span>Cancelled<b><?= (int)$counts['Cancelled'] ?></b></li>
-            </ul>
+        <div class="card-head">Latest Purchase Request Progress<?= $latestPurchase ? ' · ' . e($latestPurchase['reference_no']) : '' ?></div>
+        <div class="progress-body">
+            <?php if ($latestPurchase): ?>
+                <h3><a href="<?= e(url('views/common/request.php?id=' . (int)$latestPurchase['request_id'])) ?>"><?= e($latestPurchase['title']) ?></a></h3>
+                <p class="muted">Submitted <?= e(fmt_date($latestPurchase['created_at'])) ?> · <?= e(money($latestPurchase['total_amount'])) ?></p>
+                <?php $claimProgress = $progress; $progress = $purchaseProgress; require __DIR__ . '/../components/stepper.php'; $progress = $claimProgress; ?>
+                <?php if ($purchaseComment): ?>
+                    <div class="comment"><b><?= e($purchaseComment['role_name']) ?>:</b> "<?= e($purchaseComment['comment']) ?>"</div>
+                <?php endif; ?>
+            <?php else: ?>
+                <p class="empty">You have not submitted a purchase request yet.<br><a class="btn btn--primary btn--sm" style="margin-top:12px" href="<?= e(url('views/employee/purchase_request.php?new=1')) ?>">New purchase request</a></p>
+            <?php endif; ?>
         </div>
     </div>
 

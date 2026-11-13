@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Workflow.php';
+require_once __DIR__ . '/RequestModel.php';
 require_once __DIR__ . '/../includes/uploads.php';
 
 /**
@@ -40,6 +41,25 @@ final class MedicalBillClaim
         }
         if ($enforceAge && $rule && $date < $today->modify('-' . (int)$rule['max_claim_age_days'] . ' days')) {
             throw new ValidationError('Claims must be submitted within ' . (int)$rule['max_claim_age_days'] . ' days of treatment.');
+        }
+    }
+
+    /**
+     * The claim may not exceed what is left of the yearly benefit for its type.
+     * $ownAmount: this claim's amount already counted as pending (when correcting a Returned claim).
+     * Throws ValidationError.
+     */
+    public function checkBenefit(int $userId, array $d, ?array $rule, float $ownAmount = 0.0): void
+    {
+        $year = (int)date('Y', strtotime($d['treatment_date']));
+        $subtype = $d['claim_subtype'];
+        $use = (new RequestModel($this->db))->benefitUsage($userId, $year, $subtype);
+        $remaining = max(0.0, subtype_annual_limit($rule, $subtype) - $use['approved'] - $use['pending'] + $ownAmount);
+        $label = medical_subtype_label($subtype);
+        if ((float)$d['amount'] > $remaining + 0.004) {
+            throw new ValidationError($remaining <= 0
+                ? sprintf('You have no %s benefit left for %d, so this claim cannot be submitted.', $label, $year)
+                : sprintf('The claim amount is above your remaining %s benefit for %d (LKR %s). Enter %s or less.', $label, $year, number_format($remaining, 2), number_format($remaining, 2)));
         }
     }
 

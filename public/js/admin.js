@@ -22,6 +22,15 @@
       headOpt.disabled = locked;
       headOpt.textContent = headOpt.textContent.replace(/ \(already assigned\)$/, '') + (locked ? ' (already assigned)' : '');
     }
+    // Only one Administrator: same rule
+    const adminId = Number(roleSel.dataset.adminId) || 0;
+    const adminOpt = roleSel.querySelector(`option[value="${roleSel.dataset.adminRole}"]`);
+    if (adminOpt) {
+      const lockedAdmin = adminId !== 0 && (!data || data.role !== Number(roleSel.dataset.adminRole));
+      adminOpt.disabled = lockedAdmin;
+      adminOpt.textContent = adminOpt.textContent.replace(/ \(already assigned\)$/, '') + (lockedAdmin ? ' (already assigned)' : '');
+    }
+    set('uCode', data ? data.code : (roleSel.dataset.nextCode || ''));
     set('uId', data ? data.id : '');
     document.getElementById('userError').textContent = '';
     if (data) {
@@ -66,6 +75,22 @@
     } catch (err) {
       window.pfToast(err.message, true);
       btn.disabled = false;
+    }
+  });
+
+  // Purchase category: save through controller/categoryController.php
+  const catForm = document.getElementById('catForm');
+  catForm?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const errorEl = document.getElementById('catError');
+    if (!catForm.reportValidity()) return;
+    const result = await window.pfSubmitForm(catForm, errorEl);
+    if (result) {
+      window.pfCloseDrawer(document.getElementById('catDrawer'));
+      window.pfToast(result.message);
+      setTimeout(() => location.reload(), 800);
+    } else {
+      window.pfToast(errorEl?.textContent || 'Could not save the category.', true);
     }
   });
 

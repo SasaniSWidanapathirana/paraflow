@@ -8,7 +8,7 @@ const FORM_FIELDS = [
         ['key' => 'employee',       'label' => 'Employee identification', 'input' => 'From the signed-in account', 'required' => true,  'locked' => true,  'note' => 'Identifies the claimant and their department'],
         ['key' => 'title',          'label' => 'Claim title',             'input' => 'Text',                       'required' => true,  'locked' => true,  'note' => 'Shown in lists and queues'],
         ['key' => 'treatment_date', 'label' => 'Treatment date',          'input' => 'Date',                       'required' => true,  'locked' => true,  'note' => 'Used for the claim-age eligibility rule'],
-        ['key' => 'amount',         'label' => 'Claim amount (LKR)',      'input' => 'Amount',                     'required' => true,  'locked' => true,  'note' => 'Checked against per-claim and annual limits'],
+        ['key' => 'amount',         'label' => 'Claim amount (LKR)',      'input' => 'Amount',                     'required' => true,  'locked' => true,  'note' => 'Checked against the yearly limit'],
         ['key' => 'description',    'label' => 'Brief description',       'input' => 'Long text',                  'required' => true,  'locked' => false, 'note' => ''],
         ['key' => 'receipt',        'label' => 'Bill / receipt',          'input' => 'File (PDF or image)',        'required' => true,  'locked' => false, 'note' => 'Sensitive: visible to HR and Finance only'],
     ],

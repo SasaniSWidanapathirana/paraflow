@@ -38,6 +38,36 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     
 </div>
+<style>
+.bal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.bal-card{background:#f4f4fb;border:1px solid #e3e5f5;border-radius:16px;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.bal-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;font-weight:600;color:#202052}
+.bal-top small{font-weight:500;color:#62677b;font-size:11px}
+.bal-amt{font-size:22px;font-weight:700;color:#13135e;line-height:1.1}
+.bal-amt span{font-size:12px;font-weight:600;color:#62677b;margin-right:4px}
+.bal-bar{height:8px;border-radius:99px;background:#dfe1f2;overflow:hidden;display:flex}
+.bal-bar i{display:block;height:100%}
+.bal-bar .ap{background:#13135e}.bal-bar .pe{background:#f26b1d}
+.bal-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11px;color:#62677b}
+.bal-meta b{color:#202052;font-weight:600}
+.bal-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+@media (max-width:700px){.bal-grid{grid-template-columns:1fr}}
+</style>
+<div class="bal-grid">
+    <?php foreach ($summary as $subKey => $b):
+        $lim = (float)$b['limit']; $apPct = $lim > 0 ? min(100, $b['approved'] / $lim * 100) : 0; $pePct = $lim > 0 ? min(100 - $apPct, $b['pending'] / $lim * 100) : 0; ?>
+        <div class="bal-card">
+            <div class="bal-top"><span><?= e(medical_subtype_label($subKey)) ?> · remaining</span><small>Policy year <?= (int)date('Y') ?></small></div>
+            <div class="bal-amt"><span>LKR</span><?= e(number_format((float)$b['remaining'], 2)) ?></div>
+            <div class="bal-bar" role="img" aria-label="<?= e(medical_subtype_label($subKey)) ?> benefit used"><i class="ap" style="width:<?= round($apPct, 1) ?>%"></i><i class="pe" style="width:<?= round($pePct, 1) ?>%"></i></div>
+            <div class="bal-meta">
+                <span>Annual limit <b>LKR <?= e(number_format($lim, 0)) ?></b></span>
+                <span><i class="bal-dot" style="background:#13135e"></i>Approved <b><?= e(number_format((float)$b['approved'], 0)) ?></b></span>
+                <span><i class="bal-dot" style="background:#f26b1d"></i>In review <b><?= e(number_format((float)$b['pending'], 0)) ?></b></span>
+            </div>
+        </div>
+    <?php endforeach; ?>
+</div>
     <div class="claim-toolbar">
         <button type="button" class="claim-add" data-drawer-open="claimDrawer" id="addBtn"><span class="claim-add-icon">＋</span><span>Add Medical Claim</span></button>
         <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="claims" placeholder="Search claims..." aria-label="Search claims"></label>
@@ -122,7 +152,7 @@ require __DIR__ . '/../components/layout_start.php';
         <button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button>
     </div>
     <form id="claimForm" class="mc-drawer__body" action="<?= e(url('controller/medicalBillClaim.php')) ?>" enctype="multipart/form-data" novalidate
-          data-per-claim="<?= e($rule['per_claim_limit'] ?? '') ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
+          data-limits="<?= e(json_encode($subLimits)) ?>">
         <?php require __DIR__ . '/../components/medical_form_fields.php'; ?>
         <p class="mc-drawer__error" id="claimError" role="alert"></p>
     </form>

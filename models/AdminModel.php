@@ -71,6 +71,16 @@ final class AdminModel
         return $userId;
     }
 
+    /** Next employee code in the PQ001, PQ002 ... series (one above the highest existing). */
+    public function nextEmployeeCode(): string
+    {
+        $max = 0;
+        foreach ($this->all("SELECT employee_code FROM users WHERE employee_code REGEXP '^PQ[0-9]+$'") as $row) {
+            $max = max($max, (int)substr($row['employee_code'], 2));
+        }
+        return 'PQ' . str_pad((string)($max + 1), 3, '0', STR_PAD_LEFT);
+    }
+
     public function setUserActive(int $userId, bool $active): void
     {
         $this->db->prepare('UPDATE users SET is_active = ? WHERE user_id = ?')->execute([$active ? 1 : 0, $userId]);
@@ -83,17 +93,27 @@ final class AdminModel
         return $rows[0] ?? null;
     }
 
-    /** Only one active Head of Operations may exist. Call before saving a user's role or active flag. */
+    /** The active Administrator, if any (only one is allowed). */
+    public function administrator(): ?array
+    {
+        $rows = $this->all('SELECT user_id, full_name FROM users WHERE role_id = ? AND is_active = 1 ORDER BY user_id LIMIT 1', [ROLE_ADMIN]);
+        return $rows[0] ?? null;
+    }
+
+    /**
+     * Only one active Head of Operations and one active Administrator may exist.
+     * Call before saving a user's role or active flag.
+     */
     public function canAssignRole(int $roleId, bool $isActive, ?int $userId = null): bool
     {
-        if ($roleId !== ROLE_HEAD || !$isActive) {
+        if (!in_array($roleId, [ROLE_HEAD, ROLE_ADMIN], true) || !$isActive) {
             return true;
         }
         $current = $userId !== null ? $this->findUser($userId) : null;
-        if ($current && (int)$current['role_id'] === ROLE_HEAD && (int)$current['is_active'] === 1) {
-            return true; // already the head: keeping the role is not a new assignment
+        if ($current && (int)$current['role_id'] === $roleId && (int)$current['is_active'] === 1) {
+            return true; // already holds the role: keeping it is not a new assignment
         }
-        return $this->headOfOperations() === null;
+        return ($roleId === ROLE_HEAD ? $this->headOfOperations() : $this->administrator()) === null;
     }
 
     public function roles(): array
@@ -135,6 +155,23 @@ final class AdminModel
             'SELECT pc.*, (SELECT COUNT(*) FROM purchase_requests pr WHERE pr.category_id = pc.category_id) AS request_count
              FROM purchase_categories pc ORDER BY pc.category_id'
         );
+    }
+
+    /** Update a purchase category's name, yearly limit and availability. */
+    public function saveCategory(int $categoryId, string $name, ?float $annualLimit, bool $active): void
+    {
+        $this->db->prepare('UPDATE purchase_categories SET category_name = ?, annual_limit = ?, is_active = ? WHERE category_id = ?')
+                 ->execute([$name, $annualLimit, $active ? 1 : 0, $categoryId]);
+    }
+
+    public function categoryNameTaken(string $name, int $exceptId): bool
+    {
+        return (bool)$this->all('SELECT 1 FROM purchase_categories WHERE category_name = ? AND category_id <> ? LIMIT 1', [$name, $exceptId]);
+    }
+
+    public function categoryExists(int $categoryId): bool
+    {
+        return (bool)$this->all('SELECT 1 FROM purchase_categories WHERE category_id = ? LIMIT 1', [$categoryId]);
     }
 
     public function benefitRules(): array

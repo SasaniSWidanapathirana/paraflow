@@ -9,6 +9,8 @@ $users = $am->users();
 $roles = $am->roles();
 $departments = $am->departments();
 $head = $am->headOfOperations();
+$admin = $am->administrator();
+$nextCode = $am->nextEmployeeCode();
 
 $pageTitle = 'Users & Roles';
 $currentPage = 'users';
@@ -33,6 +35,7 @@ require __DIR__ . '/../components/layout_start.php';
     <?php if ($head): ?>Head of Operations: <b><?= e($head['full_name']) ?></b>. Only one Head of Operations is allowed, so the role cannot be given to another user until this account is changed or deactivated.
     <?php else: ?><b>No Head of Operations assigned.</b> Purchase requests cannot be reviewed, and Workflows and Categories &amp; Rules cannot be managed, until one is set.<?php endif; ?>
 </div>
+<div class="notice notice--info">Administrator: <b><?= e($admin['full_name'] ?? 'none') ?></b>. Only one Administrator is allowed, so the role cannot be given to another user until this account is changed or deactivated.</div>
 
 <!-- <div class="kpis">
     <?php foreach ($roles as $r): ?>
@@ -125,11 +128,12 @@ require __DIR__ . '/../components/layout_start.php';
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <input type="hidden" name="action" value="save">
         <input type="hidden" name="user_id" id="uId" value="">
-        <div class="mc-drawer__field"><label for="uCode">Employee code</label><input class="mc-drawer__input" id="uCode" name="employee_code" maxlength="20" required></div>
+        <div class="mc-drawer__field"><label for="uCode">Employee code</label><input class="mc-drawer__input" id="uCode" maxlength="20" value="<?= e($nextCode) ?>" disabled aria-describedby="uCodeHint">
+            <p class="mc-drawer__hint" id="uCodeHint">Assigned automatically and cannot be changed.</p></div>
         <div class="mc-drawer__field"><label for="uName">Full name</label><input class="mc-drawer__input" id="uName" name="full_name" maxlength="120" required></div>
         <div class="mc-drawer__field"><label for="uEmail">Email</label><input class="mc-drawer__input" id="uEmail" name="email" type="email" maxlength="150" required></div>
         <div class="mc-drawer__field"><label for="uRole">Role</label>
-            <select class="mc-drawer__input" id="uRole" name="role_id" required data-head-id="<?= $head ? (int)$head['user_id'] : 0 ?>" data-head-role="<?= ROLE_HEAD ?>">
+            <select class="mc-drawer__input" id="uRole" name="role_id" required data-head-id="<?= $head ? (int)$head['user_id'] : 0 ?>" data-head-role="<?= ROLE_HEAD ?>" data-admin-id="<?= $admin ? (int)$admin['user_id'] : 0 ?>" data-admin-role="<?= ROLE_ADMIN ?>" data-next-code="<?= e($nextCode) ?>">
                 <?php foreach ($roles as $r): ?><option value="<?= (int)$r['role_id'] ?>"><?= e($r['role_name']) ?></option><?php endforeach; ?>
             </select>
         </div>

@@ -39,7 +39,9 @@ try {
         if ($targetId === $user['user_id']) fail('You cannot deactivate your own account.');
         $activate = (int)$target['is_active'] !== 1;
         if ($activate && !$am->canAssignRole((int)$target['role_id'], true, $targetId)) {
-            fail('Another Head of Operations is already active. Only one is allowed.');
+            fail((int)$target['role_id'] === ROLE_ADMIN
+                ? 'Another Administrator is already active. Only one is allowed.'
+                : 'Another Head of Operations is already active. Only one is allowed.');
         }
         $am->setUserActive($targetId, $activate);
         json_out(['success' => true, 'message' => $activate ? 'User reactivated.' : 'User deactivated.']);
@@ -48,7 +50,7 @@ try {
     if ($action !== 'save') fail('Unknown action.');
 
     $d = [
-        'employee_code' => trim((string)($_POST['employee_code'] ?? '')),
+        'employee_code' => '', // generated on create, never changed on edit
         'full_name'     => trim((string)($_POST['full_name'] ?? '')),
         'email'         => strtolower(trim((string)($_POST['email'] ?? ''))),
         'role_id'       => (int)($_POST['role_id'] ?? 0),
@@ -58,18 +60,20 @@ try {
         'password'      => (string)($_POST['password'] ?? ''),
     ];
 
-    if ($targetId !== null && !$am->findUser($targetId)) fail('User not found.', 404);
-    if ($d['employee_code'] === '' || mb_strlen($d['employee_code']) > 20) fail('Enter an employee code of up to 20 characters.');
+    $existing = $targetId !== null ? $am->findUser($targetId) : null;
+    if ($targetId !== null && !$existing) fail('User not found.', 404);
+    $d['employee_code'] = $existing ? (string)$existing['employee_code'] : $am->nextEmployeeCode();
     if ($d['full_name'] === '' || mb_strlen($d['full_name']) > 120) fail('Enter the full name (up to 120 characters).');
     if (!filter_var($d['email'], FILTER_VALIDATE_EMAIL) || mb_strlen($d['email']) > 150) fail('Enter a valid email address.');
     if (mb_strlen($d['position']) > 100) fail('Position must be 100 characters or fewer.');
     if (!$am->roleExists($d['role_id'])) fail('Choose a valid role.');
     if (!$am->departmentExists($d['department_id'])) fail('Choose a valid department.');
     if ($targetId === null && mb_strlen($d['password']) < 8) fail('The temporary password must be at least 8 characters.');
-    if ($am->userValueTaken('employee_code', $d['employee_code'], $targetId)) fail('That employee code is already used.');
     if ($am->userValueTaken('email', $d['email'], $targetId)) fail('That email address is already used.');
     if (!$am->canAssignRole($d['role_id'], (bool)$d['is_active'], $targetId)) {
-        fail('There is already a Head of Operations. Only one is allowed.');
+        fail($d['role_id'] === ROLE_ADMIN
+            ? 'There is already an Administrator. Only one is allowed.'
+            : 'There is already a Head of Operations. Only one is allowed.');
     }
     if ($targetId === $user['user_id'] && ($d['role_id'] !== ROLE_ADMIN || !$d['is_active'])) {
         fail('You cannot change your own role or deactivate yourself.');

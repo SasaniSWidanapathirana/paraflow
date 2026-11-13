@@ -45,7 +45,13 @@ try {
         $model = new MedicalBillClaim(db());
         // The 'submit within N days' rule applies only if the treatment date was changed
         $unchangedDate = $data['treatment_date'] === ($requests->medicalDetails((int)$id)['treatment_date'] ?? null);
-        $model->validate($data, $requests->activeBenefitRule(), !$unchangedDate);
+        $rule = $requests->activeBenefitRule();
+        $model->validate($data, $rule, !$unchangedDate);
+        // This claim is already counted as pending in its current type and year: don't count it twice
+        $stored = $requests->medicalDetails((int)$id);
+        $sameBucket = ($stored['claim_subtype'] ?? null) === $data['claim_subtype']
+            && substr((string)($stored['treatment_date'] ?? ''), 0, 4) === substr($data['treatment_date'], 0, 4);
+        $model->checkBenefit($user['user_id'], $data, $rule, $sameBucket ? (float)$stored['claim_amount'] : 0.0);
         $receipt = inspect_upload($_FILES['receipt'] ?? null);
         $cycle = $model->resubmit($user['user_id'], $request, $data, $receipt, $note);
     } else {

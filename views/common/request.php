@@ -45,7 +45,7 @@ foreach ($approvals as $a) {
 // Eligibility / rule checks shown to reviewers (and the owner)
 $checks = [];
 if ($isMedical) {
-    $rule = $rm->activeBenefitRule() ?? ['annual_limit' => 0, 'per_claim_limit' => 0, 'max_claim_age_days' => 0];
+    $rule = $rm->activeBenefitRule() ?? ['annual_limit' => 0, 'max_claim_age_days' => 0];
     $year = (int)date('Y', strtotime($medical['treatment_date']));
     $subtype = $medical['claim_subtype'] ?? 'OPD';
     $annualLimit = subtype_annual_limit($rule, $subtype);
@@ -61,17 +61,10 @@ if ($isMedical) {
     $hasReceipt = (bool)array_filter($files, fn($f) => $f['attachment_type'] === 'Medical Receipt');
     $checks = [
         [$hasReceipt ? 'ok' : 'bad', $hasReceipt ? 'Bill / receipt attached' : 'No receipt attached'],
-        [(float)$medical['claim_amount'] <= (float)$rule['per_claim_limit'] ? 'ok' : 'warn', 'Per-claim limit ' . money($rule['per_claim_limit']) . ' — claimed ' . money($medical['claim_amount'])],
         [(float)$medical['claim_amount'] <= $remaining ? 'ok' : 'warn', medical_subtype_label($subtype) . ' yearly benefit remaining before this claim: ' . money(max(0, $remaining)) . ' of ' . money($annualLimit)],
         [$ageDays <= (int)$rule['max_claim_age_days'] ? 'ok' : 'bad', "Submitted {$ageDays} day(s) after treatment (limit {$rule['max_claim_age_days']} days)"],
     ];
 } else {
-    $threshold = $purchase['quotation_required_above'];
-    $hasQuote = (bool)array_filter($files, fn($f) => $f['attachment_type'] === 'Quotation');
-    $needsQuote = $threshold !== null && (float)$request['total_amount'] > (float)$threshold;
-    $checks[] = $needsQuote
-        ? [$hasQuote ? 'ok' : 'bad', 'Quotation required above ' . money($threshold) . ($hasQuote ? ' — attached' : ' — missing')]
-        : ['ok', 'Quotation ' . ($threshold === null ? 'not required for this category' : 'not required below ' . money($threshold)) . ($hasQuote ? ' (one attached)' : '')];
     $financeStep = array_filter($route, fn($s) => (int)$s['approver_role_id'] === ROLE_FINANCE);
     $checks[] = ['ok', $financeStep ? 'Above the finance threshold — Finance approval required after Head of Operations' : 'Below the finance threshold — Head of Operations decision is final'];
     $checks[] = ['ok', 'Needed by ' . fmt_date($purchase['needed_by_date'])];
@@ -92,7 +85,6 @@ if ($canCorrect) {
         $pf = ['category_id' => $purchase['category_id'], 'title' => $request['title'], 'needed_by' => $purchase['needed_by_date'], 'justification' => $purchase['business_justification']];
         $prItems = array_map(fn($it) => ['description' => $it['item_description'], 'quantity' => (int)$it['quantity'], 'unit_price' => $it['estimated_unit_price']], $items);
         $prSteps = array_map(fn($s) => ['name' => $s['step_name'], 'role' => $s['role_name'], 'field' => $s['condition_field'], 'op' => $s['condition_operator'], 'value' => $s['condition_value']], $workflow->steps((int)$request['workflow_id']));
-        $currentFiles = array_filter($files, fn($f) => $f['document_group'] === 'quotation');
         $extraJs[] = 'purchaseRequests.js';
     }
 }
@@ -304,7 +296,7 @@ $I = [
     </div>
     <?php if ($isMedical): ?>
     <form id="claimForm" class="mc-drawer__body" action="<?= e(url('controller/resubmit_request.php')) ?>" enctype="multipart/form-data" novalidate
-          data-has-receipt="<?= $currentFiles ? '1' : '' ?>" data-per-claim="<?= e($rule['per_claim_limit']) ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
+          data-has-receipt="<?= $currentFiles ? '1' : '' ?>" data-limits="<?= e(json_encode($subLimits)) ?>">
         <?php if ($lastReturn): ?><div class="notice notice--warn"><b>Reviewer feedback:</b> <?= e($lastReturn['comment']) ?></div><?php endif; ?>
         <?php require __DIR__ . '/../components/medical_form_fields.php'; ?>
     <?php else: ?>

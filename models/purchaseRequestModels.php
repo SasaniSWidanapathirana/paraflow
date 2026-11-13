@@ -48,13 +48,12 @@ final class PurchaseRequest
             throw new ValidationError('Needed-by date must be today or later.');
         }
 
+        // Costs are not collected on the request: only what is needed and how many
         $items = [];
-        $total = 0.0;
         foreach ($rawItems as $item) {
             $desc = trim((string)($item['description'] ?? ''));
             $qty  = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000]]);
-            $unit = (string)($item['unit_price'] ?? '');
-            if ($desc === '' && ($item['quantity'] ?? '') === '' && $unit === '') {
+            if ($desc === '' && ($item['quantity'] ?? '') === '') {
                 continue; // blank row
             }
             if ($desc === '' || mb_strlen($desc) > 255) {
@@ -63,23 +62,12 @@ final class PurchaseRequest
             if ($qty === false) {
                 throw new ValidationError('Quantity must be a whole number of at least 1.');
             }
-            if (!preg_match('/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/', $unit) || (float)$unit <= 0) {
-                throw new ValidationError('Enter a valid estimated unit price for every item.');
-            }
-            $items[] = ['description' => $desc, 'quantity' => $qty, 'unit_price' => $unit];
-            $total += $qty * (float)$unit;
+            $items[] = ['description' => $desc, 'quantity' => $qty, 'unit_price' => '0.00'];
         }
         if (!$items) {
             throw new ValidationError('Add at least one item.');
         }
-        $total = round($total, 2);
-        if ($total > 9999999999.99) {
-            throw new ValidationError('Total amount is too large.');
-        }
-        $threshold = $category['quotation_required_above'];
-        if ($threshold !== null && $total > (float)$threshold && !$hasQuotation) {
-            throw new ValidationError('A supplier quotation is required for ' . $category['category_name'] . ' above LKR ' . number_format((float)$threshold, 2) . '.');
-        }
+        $total = 0.0;
         return ['items' => $items, 'total' => $total];
     }
 

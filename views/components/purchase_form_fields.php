@@ -23,12 +23,10 @@ $correcting = $correcting ?? false;
 <div class="mc-drawer__field">
     <label>Items</label>
     <table class="items-table">
-        <thead><tr><th style="width:48%">Item description</th><th style="width:13%">Qty</th><th style="width:19%">Unit price (LKR)</th><th class="text-right">Line total</th><th></th></tr></thead>
+        <thead><tr><th style="width:76%">Item description</th><th style="width:18%">Qty</th><th></th></tr></thead>
         <tbody id="prItems"></tbody>
     </table>
     <button type="button" class="btn btn--outline btn--sm" id="prAddItem" style="margin-top:8px">+ Add item</button>
-    <div class="drawer-total"><span>Estimated total</span><strong id="prTotal">LKR 0.00</strong></div>
-    <p class="route-preview" id="prRoute"></p>
 </div>
 <div class="mc-drawer__field">
     <label for="prNeeded">Needed by</label>
@@ -38,25 +36,10 @@ $correcting = $correcting ?? false;
     <label for="prJustification">Business justification</label>
     <textarea class="mc-drawer__textarea" id="prJustification" name="justification" maxlength="2000" placeholder="Why is this needed and what happens without it?" required><?= e($pf['justification']) ?></textarea>
 </div>
-<div class="mc-drawer__field">
-    <label for="prQuotation"><?= $correcting ? 'Upload a corrected supplier quotation' : 'Supplier quotation (PDF or image)' ?></label>
-    <?php if ($correcting && !empty($currentFiles)): ?>
-        <p class="mc-drawer__hint" style="margin:0 5px 8px">Current: <?= e(implode(', ', array_map(fn($f) => $f['original_name'] . ' (rev ' . $f['revision_no'] . ')', $currentFiles))) ?></p>
-    <?php endif; ?>
-    <div class="mc-drawer__file-picker" data-file-picker>
-        <button type="button" class="mc-drawer__pick">Choose file</button>
-        <span class="mc-drawer__file-name" data-file-name>No file selected</span>
-        <input id="prQuotation" name="quotation" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden>
-    </div>
-    <p class="mc-drawer__hint" id="prQuoteHint">Choose a category to see whether a quotation is required.</p>
-</div>
-
 <template id="prItemRow">
     <tr>
         <td><input class="mc-drawer__input" data-k="description" maxlength="255" placeholder="Item" required></td>
         <td><input class="mc-drawer__input" data-k="quantity" type="number" min="1" step="1" value="1" required></td>
-        <td><input class="mc-drawer__input" data-k="unit_price" type="number" min="0.01" step="0.01" placeholder="0.00" required></td>
-        <td class="line-total">0.00</td>
         <td><button type="button" class="icon-x" aria-label="Remove item">&times;</button></td>
     </tr>
 </template>

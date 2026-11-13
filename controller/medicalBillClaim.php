@@ -31,7 +31,9 @@ $data = [
 
 try {
     $model = new MedicalBillClaim(db());
-    $model->validate($data, (new RequestModel(db()))->activeBenefitRule());
+    $rule = (new RequestModel(db()))->activeBenefitRule();
+    $model->validate($data, $rule);
+    $model->checkBenefit($user['user_id'], $data, $rule);
 
     $receipt = inspect_upload($_FILES['receipt'] ?? null);
     if (!$receipt) {

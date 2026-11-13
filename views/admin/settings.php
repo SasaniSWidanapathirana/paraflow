@@ -19,26 +19,33 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="page-head">
     <div>
         <h1>Categories &amp; Rules</h1>
-        <p>Purchase categories and quotation thresholds, the medical benefit policy used for eligibility checks, and which fields each request form requires. These values are prototype assumptions to be confirmed with Paraqum Technologies.</p>
+        <p>Purchase categories and their annual limits, the medical benefit policy used for eligibility checks, and which fields each request form requires. These values are prototype assumptions to be confirmed with Paraqum Technologies.</p>
     </div>
 </div>
 
+<style>
+/* Categories & Rules: tables side by side, filling the screen height */
+.st-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;height:calc(100vh - 230px);min-height:340px}
+.st-row>.panel{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;overflow:hidden}
+.st-row .dt-wrap{flex:1 1 0;min-height:0;overflow:auto}
+@media(max-width:1200px){.st-row{grid-template-columns:1fr;height:auto}.st-row .dt-wrap{max-height:360px}}
+</style>
+<div class="st-row">
 <div class="panel">
     <div class="panel-head">Purchase Categories
         <!-- <button type="button" class="btn btn--outline btn--sm" data-drawer-open="catDrawer"
-                data-fill='<?= e(json_encode(['catDrawerTitle' => 'Add category', 'cName' => '', 'cQuote' => '', 'cActive' => 1])) ?>'>+ Add category</button> -->
+                data-fill='<?= e(json_encode(['catDrawerTitle' => 'Add category', 'cName' => '', 'cAnnual' => '', 'cActive' => 1])) ?>'>+ Add category</button> -->
     </div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Category</th><th>Supplier quotation</th><th class="num">Requests</th><th></th></tr></thead>
+            <thead><tr><th>Category</th><th class="num">Annual limit</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($categories as $c): ?>
                 <tr>
                     <td><b><?= e($c['category_name']) ?></b></td>
-                    <td><?= $c['quotation_required_above'] !== null ? 'Required above ' . e(money($c['quotation_required_above'])) : '<span class="muted">Optional</span>' ?></td>
-                    <td class="num"><?= (int)$c['request_count'] ?></td>
+                    <td class="num"><?= ($c['annual_limit'] ?? null) !== null ? e(money($c['annual_limit'])) : '<span class="muted">Not set</span>' ?></td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="catDrawer"
-                            data-fill='<?= e(json_encode(['catDrawerTitle' => 'Edit ' . $c['category_name'], 'cName' => $c['category_name'], 'cQuote' => $c['quotation_required_above'], 'cActive' => (int)$c['is_active']])) ?>'>Edit</button></td>
+                            data-fill='<?= e(json_encode(['catDrawerTitle' => 'Edit ' . $c['category_name'], 'cName' => $c['category_name'], 'cId' => $c['category_id'], 'cAnnual' => $c['annual_limit'] ?? '', 'cActive' => (int)$c['is_active']])) ?>'>Edit</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -49,27 +56,27 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="panel">
     <div class="panel-head">Medical Benefit Rules
         <!-- <button type="button" class="btn btn--outline btn--sm" data-drawer-open="ruleDrawer"
-                data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'New benefit rule', 'rPer' => '', 'rAnnual' => '', 'rAge' => 60, 'rFrom' => date('Y') + 1 . '-01-01'])) ?>'>+ New rule version</button> -->
+                data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'New benefit rule', 'rAnnual' => '', 'rAge' => 60, 'rFrom' => date('Y') + 1 . '-01-01'])) ?>'>+ New rule version</button> -->
     </div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Effective from</th><th class="num">Per-claim limit</th><th class="num">Hospital charges (annual)</th><th class="num">OPD (annual)</th><th class="num">Submit within</th><th></th></tr></thead>
+            <thead><tr><th>Effective from</th><th class="num">Hospital charges (annual)</th><th class="num">OPD (annual)</th><th class="num">Submit within</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($rules as $r): ?>
                 <tr>
                     <td><?= e(fmt_date($r['effective_from'])) ?></td>
-                    <td class="num"><?= e(money($r['per_claim_limit'])) ?></td>
                     <td class="num"><?= e(money(subtype_annual_limit($r, 'Hospital'))) ?></td>
                     <td class="num"><?= e(money(subtype_annual_limit($r, 'OPD'))) ?></td>
                     <td class="num"><?= (int)$r['max_claim_age_days'] ?> days</td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="ruleDrawer"
-                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rPer' => $r['per_claim_limit'], 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from']])) ?>'>Edit</button></td>
+                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from']])) ?>'>Edit</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
     </div>
     <div class="dt-foot"><span>HR sees these limits as eligibility checks on every claim; employees see them on the claim form.</span><span></span></div>
+</div>
 </div>
 
 <!-- <form class="panel" id="fieldsForm" data-pending="Saving form field settings">
@@ -134,11 +141,14 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="mc-drawer-backdrop" data-backdrop-for="catDrawer" hidden></div>
 <aside class="mc-drawer" id="catDrawer" role="dialog" aria-modal="true" aria-labelledby="catDrawerTitle" hidden>
     <div class="mc-drawer__header"><h2 id="catDrawerTitle">Edit category</h2><button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button></div>
-    <form id="catForm" class="mc-drawer__body" data-pending="Saving the purchase category">
-        <div class="mc-drawer__field"><label for="cName">Category name</label><input class="mc-drawer__input" id="cName" maxlength="80" required></div>
-        <div class="mc-drawer__field"><label for="cQuote">Quotation required above (LKR)</label><input class="mc-drawer__input" id="cQuote" type="number" min="0" step="0.01" placeholder="Leave empty if never required">
-            <p class="mc-drawer__hint">Requests in this category above this total must include a supplier quotation.</p></div>
-        <div class="mc-drawer__field"><label><input type="checkbox" id="cActive"> Category available on the request form</label></div>
+    <form id="catForm" class="mc-drawer__body" action="<?= e(url('controller/categoryController.php')) ?>" method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+        <input type="hidden" name="category_id" id="cId" value="">
+        <div class="mc-drawer__field"><label for="cName">Category name</label><input class="mc-drawer__input" id="cName" name="category_name" maxlength="80" required></div>
+        <div class="mc-drawer__field"><label for="cAnnual">Annual limit (LKR)</label><input class="mc-drawer__input" id="cAnnual" name="annual_limit" type="number" min="0" step="0.01" placeholder="Leave empty for no limit">
+            <p class="mc-drawer__hint">Yearly spending limit for this purchase category.</p></div>
+        <div class="mc-drawer__field"><label><input type="checkbox" id="cActive" name="is_active" value="1"> Category available on the request form</label></div>
+        <p class="mc-drawer__error" id="catError" role="alert"></p>
     </form>
     <div class="mc-drawer__footer"><button class="mc-drawer__submit" type="submit" form="catForm">Save category</button><button class="mc-drawer__cancel" type="button" data-drawer-close>Cancel</button></div>
 </aside>
@@ -148,7 +158,6 @@ require __DIR__ . '/../components/layout_start.php';
 <aside class="mc-drawer" id="ruleDrawer" role="dialog" aria-modal="true" aria-labelledby="ruleDrawerTitle" hidden>
     <div class="mc-drawer__header"><h2 id="ruleDrawerTitle">Benefit rule</h2><button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button></div>
     <form id="ruleForm" class="mc-drawer__body" data-pending="Saving the medical benefit rule">
-        <div class="mc-drawer__field"><label for="rPer">Per-claim limit (LKR)</label><input class="mc-drawer__input" id="rPer" type="number" min="0" step="0.01" required></div>
         <div class="mc-drawer__field"><label for="rHospital">Hospital charges: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rHospital" type="number" min="0" step="0.01" required></div>
         <div class="mc-drawer__field"><label for="rOpd">OPD: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rOpd" type="number" min="0" step="0.01" required></div>
         <div class="mc-drawer__field"><label for="rAge">Claims must be submitted within (days)</label><input class="mc-drawer__input" id="rAge" type="number" min="1" max="365" required></div>
