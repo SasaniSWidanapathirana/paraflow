@@ -2,7 +2,7 @@
 /**
  * Purchase request fields, shared by the New Request drawer and the Correct & Resubmit drawer.
  * Expects: $categories. Optional: $pf (current values), $correcting (bool), $currentFiles (attachments).
- * Item rows are added by purchaseRequests.js (pre-filled from the form's data-items).
+ * Item rows (description, quantity, estimated unit price) are added by purchaseRequests.js (pre-filled from the form's data-items).
  */
 $pf = $pf ?? ['category_id' => '', 'title' => '', 'needed_by' => '', 'justification' => ''];
 $correcting = $correcting ?? false;
@@ -23,8 +23,9 @@ $correcting = $correcting ?? false;
 <div class="mc-drawer__field">
     <label>Items</label>
     <table class="items-table">
-        <thead><tr><th style="width:76%">Item description</th><th style="width:18%">Qty</th><th></th></tr></thead>
+        <thead><tr><th style="width:44%">Item description</th><th style="width:13%">Qty</th><th style="width:20%">Unit price (LKR)</th><th style="width:18%" class="num">Total</th><th></th></tr></thead>
         <tbody id="prItems"></tbody>
+        <tfoot><tr><td colspan="3" style="text-align:right;font-weight:600">Estimated total (LKR)</td><td class="num" id="prTotal" style="font-weight:700">0.00</td><td></td></tr></tfoot>
     </table>
     <button type="button" class="btn btn--outline btn--sm" id="prAddItem" style="margin-top:8px">+ Add item</button>
 </div>
@@ -40,6 +41,8 @@ $correcting = $correcting ?? false;
     <tr>
         <td><input class="mc-drawer__input" data-k="description" maxlength="255" placeholder="Item" required></td>
         <td><input class="mc-drawer__input" data-k="quantity" type="number" min="1" step="1" value="1" required></td>
+        <td><input class="mc-drawer__input" data-k="unit_price" type="number" min="0.01" step="0.01" placeholder="0.00" required></td>
+        <td class="num" data-line>0.00</td>
         <td><button type="button" class="icon-x" aria-label="Remove item">&times;</button></td>
     </tr>
 </template>

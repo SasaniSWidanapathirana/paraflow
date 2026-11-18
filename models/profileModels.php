@@ -46,9 +46,23 @@ final class Profile
         ]);
     }
 
-    public function setPhoto(int $id, string $filename): void
+    public function setPhoto(int $id, ?string $filename): void
     {
         $this->db->prepare('UPDATE users SET photo = :photo WHERE user_id = :id')
                  ->execute([':photo' => $filename, ':id' => $id]);
+    }
+
+    public function passwordHash(int $id): ?string
+    {
+        $st = $this->db->prepare('SELECT password_hash FROM users WHERE user_id = :id LIMIT 1');
+        $st->execute([':id' => $id]);
+        $hash = $st->fetchColumn();
+        return is_string($hash) ? $hash : null;
+    }
+
+    public function setPassword(int $id, string $plain): void
+    {
+        $this->db->prepare('UPDATE users SET password_hash = :h WHERE user_id = :id')
+                 ->execute([':h' => password_hash($plain, PASSWORD_DEFAULT), ':id' => $id]);
     }
 }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../models/profileModels.php';
 function profileResponse(int $status, array $body): never {
     http_response_code($status);
@@ -78,6 +78,36 @@ try {
         catch (Throwable $e) { @unlink($dir . $filename); throw $e; }
         if ($old && $old !== $filename && is_file($dir . basename($old))) @unlink($dir . basename($old));
         profileResponse(200, ['success'=>true,'message'=>'Photo updated.','url'=>'/paraflow/public/uploads/avatars/'.$filename]);
+    }
+    if ($action === 'remove_photo') {
+        $old = $model->find($uid)['photo'] ?? null;
+        if (!$old) profileResponse(422, ['success'=>false,'message'=>'You have no profile photo to remove.']);
+        $model->setPhoto($uid, null);
+        $file = __DIR__ . '/../public/uploads/avatars/' . basename($old);
+        if (is_file($file)) @unlink($file);
+        profileResponse(200, ['success'=>true,'message'=>'Photo removed.']);
+    }
+    if ($action === 'password') {
+        $current = (string)($_POST['current_password'] ?? '');
+        $next    = (string)($_POST['new_password'] ?? '');
+        $confirm = (string)($_POST['confirm_password'] ?? '');
+        $hash = $model->passwordHash($uid);
+        if ($current === '' || !$hash || !password_verify($current, $hash)) {
+            profileResponse(422, ['success'=>false,'message'=>'Your current password is incorrect.']);
+        }
+        if (strlen($next) < 8 || strlen($next) > 72 || !preg_match('/[a-z]/', $next) || !preg_match('/[A-Z]/', $next) || !preg_match('/\d/', $next)) {
+            profileResponse(422, ['success'=>false,'message'=>'Use 8 to 72 characters with upper and lower case letters and a number.']);
+        }
+        if ($next === $current) {
+            profileResponse(422, ['success'=>false,'message'=>'The new password must be different from the current one.']);
+        }
+        if ($next !== $confirm) {
+            profileResponse(422, ['success'=>false,'message'=>'The new passwords do not match.']);
+        }
+        $model->setPassword($uid, $next);
+        session_regenerate_id(true);
+        log_auth_event($uid, 'PASSWORD_CHANGED', 'Changed own password from the profile page');
+        profileResponse(200, ['success'=>true,'message'=>'Password updated.']);
     }
     profileResponse(400, ['success'=>false,'message'=>'Unknown action.']);
 } catch (PDOException $e) {

@@ -28,7 +28,7 @@ require __DIR__ . '/../components/layout_start.php';
 
     <div class="pf-body">
       <aside class="pf-side">
-        <div class="pf-avatar">
+        <div class="pf-avatar" id="pfAvatar" data-initials="<?= e(initials($full)) ?>">
           <?php if ($p['photo']): ?><img id="pfImg" src="<?= e(url('public/uploads/avatars/' . basename($p['photo']))) ?>" alt="Profile photo">
           <?php else: ?><img id="pfImg" hidden alt="Profile photo"><span id="pfIni"><?= e(initials($full)) ?></span><?php endif; ?>
         </div>
@@ -37,6 +37,9 @@ require __DIR__ . '/../components/layout_start.php';
         <span class="muted"><?= e($user['employee_code']) ?> · <?= e($p['department']) ?></span>
         <button type="button" class="pf-btn pf-btn--outline" id="pfPhotoBtn">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 20h16"/></svg>Change Photo
+        </button>
+        <button type="button" class="pf-btn pf-btn--danger" id="pfPhotoRemove" <?= $p['photo'] ? '' : 'hidden' ?>>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg>Remove Photo
         </button>
         <input type="file" id="pfPhoto" accept="image/jpeg,image/png,image/webp" hidden>
         <p class="pf-hint">JPG, PNG or WebP · Max 2 MB</p>
@@ -78,7 +81,7 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
   </div>
 
-  <form class="pf-card pw-card" id="pwForm" data-pending="Changing your password" novalidate>
+  <form class="pf-card pw-card" id="pwForm" novalidate>
     <div class="pf-head">
       <div><h1 style="font-size:24px">Change Password</h1><p>Use a password you don't use anywhere else. You'll stay signed in on this device.</p></div>
     </div>

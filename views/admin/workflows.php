@@ -65,7 +65,7 @@ require __DIR__ . '/../components/layout_start.php';
                         <td class="num"><?= (int)$s['pending_count'] ?></td>
                         <td><span class="badge <?= (int)$s['is_active'] ? 'approved' : 'neutral' ?>"><?= (int)$s['is_active'] ? 'Active' : 'Disabled' ?></span></td>
                         <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="stepDrawer"
-                                data-fill='<?= e(json_encode(['stepDrawerTitle' => 'Edit step · ' . $wf['workflow_name'], 'sName' => $s['step_name'], 'sOrder' => (int)$s['step_order'], 'sRole' => (int)$s['approver_role_id'], 'sCondition' => $s['condition_field'] ?? '', 'sOperator' => $s['condition_operator'] ?? '>', 'sValue' => $s['condition_value'], 'sActive' => (int)$s['is_active']])) ?>'>Edit</button></td>
+                                data-fill='<?= e(json_encode(['stepDrawerTitle' => 'Edit step · ' . $wf['workflow_name'], 'sName' => $s['step_name'], 'sOrder' => (int)$s['step_order'], 'sRole' => (int)$s['approver_role_id'], 'sCondition' => $s['condition_field'] ?? '', 'sOperator' => $s['condition_operator'] ?? '>', 'sValue' => $s['condition_value'], 'sActive' => (int)$s['is_active'], 'sId' => (int)$s['step_id'], 'sWorkflow' => (int)$wf['workflow_id']])) ?>'>Edit</button></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
@@ -73,7 +73,7 @@ require __DIR__ . '/../components/layout_start.php';
         </div>
         <div>
             <button type="button" class="btn btn--outline btn--sm" data-drawer-open="stepDrawer"
-                    data-fill='<?= e(json_encode(['stepDrawerTitle' => 'Add step · ' . $wf['workflow_name'], 'sName' => '', 'sOrder' => count($wf['steps']) + 1, 'sRole' => ROLE_FINANCE, 'sCondition' => '', 'sOperator' => '>', 'sValue' => '', 'sActive' => 1])) ?>'>+ Add step</button>
+                    data-fill='<?= e(json_encode(['stepDrawerTitle' => 'Add step · ' . $wf['workflow_name'], 'sName' => '', 'sOrder' => count($wf['steps']) + 1, 'sRole' => ROLE_FINANCE, 'sCondition' => '', 'sOperator' => '>', 'sValue' => '', 'sActive' => 1, 'sId' => '', 'sWorkflow' => (int)$wf['workflow_id']])) ?>'>+ Add step</button>
         </div>
     </div>
 </div>
@@ -86,30 +86,33 @@ require __DIR__ . '/../components/layout_start.php';
         <h2 id="stepDrawerTitle">Edit step</h2>
         <button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button>
     </div>
-    <form id="stepForm" class="mc-drawer__body" data-pending="Saving the workflow step">
-        <div class="mc-drawer__field"><label for="sName">Step name</label><input class="mc-drawer__input" id="sName" maxlength="100" required></div>
-        <div class="mc-drawer__field"><label for="sOrder">Order</label><input class="mc-drawer__input" id="sOrder" type="number" min="1" max="20" required></div>
+    <form id="stepForm" class="mc-drawer__body" action="<?= e(url('controller/workflowStepController.php')) ?>" method="post" novalidate>
+        <input type="hidden" id="sId" name="step_id">
+        <input type="hidden" id="sWorkflow" name="workflow_id">
+        <div class="mc-drawer__field"><label for="sName">Step name</label><input class="mc-drawer__input" id="sName" name="step_name" maxlength="100" required></div>
+        <div class="mc-drawer__field"><label for="sOrder">Order</label><input class="mc-drawer__input" id="sOrder" name="step_order" type="number" min="1" max="20" required></div>
         <div class="mc-drawer__field"><label for="sRole">Approver role</label>
-            <select class="mc-drawer__input" id="sRole" required>
-                <?php foreach ($roles as $r): if ((int)$r['role_id'] === ROLE_EMPLOYEE) continue; ?>
+            <select class="mc-drawer__input" id="sRole" name="approver_role_id" required>
+                <?php foreach ($roles as $r): if (!in_array((int)$r['role_id'], [ROLE_HR, ROLE_HEAD, ROLE_FINANCE], true)) continue; ?>
                     <option value="<?= (int)$r['role_id'] ?>"><?= e($r['role_name']) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <div class="mc-drawer__field"><label for="sCondition">Condition</label>
-            <select class="mc-drawer__input" id="sCondition">
+            <select class="mc-drawer__input" id="sCondition" name="condition_field">
                 <option value="">Always applies</option>
                 <option value="total_amount">Only when the total amount…</option>
             </select>
             <div id="sConditionFields" style="display:grid;grid-template-columns:90px 1fr;gap:8px;margin-top:8px" hidden>
-                <select class="mc-drawer__input" id="sOperator" aria-label="Operator">
+                <select class="mc-drawer__input" id="sOperator" name="condition_operator" aria-label="Operator">
                     <?php foreach (['>', '>=', '<', '<=', '='] as $op): ?><option><?= e($op) ?></option><?php endforeach; ?>
                 </select>
-                <input class="mc-drawer__input" id="sValue" type="number" min="0" step="0.01" placeholder="Amount in LKR" aria-label="Threshold amount">
+                <input class="mc-drawer__input" id="sValue" name="condition_value" type="number" min="0" step="0.01" placeholder="Amount in LKR" aria-label="Threshold amount">
             </div>
             <p class="mc-drawer__hint">Example: Finance approval only when the purchase total is above LKR 100,000.</p>
         </div>
-        <div class="mc-drawer__field"><label><input type="checkbox" id="sActive"> Step active</label></div>
+        <div class="mc-drawer__field"><label><input type="checkbox" id="sActive" name="is_active" value="1"> Step active</label></div>
+        <p class="mc-drawer__error" id="stepError" role="alert"></p>
     </form>
     <div class="mc-drawer__footer">
         <button class="mc-drawer__submit" type="submit" form="stepForm">Save step</button>

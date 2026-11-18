@@ -65,10 +65,31 @@
       const r = await post(data);
       if (r.success) {
         const img = $('pfImg'); img.src = r.url + '?t=' + Date.now(); img.hidden = false; $('pfIni')?.remove();
+        $('pfPhotoRemove').hidden = false;
         say(r.message, 'ok');
       } else say(r.message, 'err');
     } catch { say('Network error. Please try again.', 'err'); }
     e.target.value = '';
+  });
+  $('pfPhotoRemove').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (!confirm('Remove your profile photo?')) return;
+    btn.disabled = true;
+    const data = new FormData(); data.append('action', 'remove_photo');
+    try {
+      const r = await post(data);
+      if (r.success) {
+        const img = $('pfImg'); img.hidden = true; img.removeAttribute('src');
+        if (!$('pfIni')) {
+          const ini = document.createElement('span'); ini.id = 'pfIni';
+          ini.textContent = $('pfAvatar').dataset.initials || '';
+          $('pfAvatar').append(ini);
+        }
+        btn.hidden = true;
+        say(r.message, 'ok');
+      } else say(r.message, 'err');
+    } catch { say('Network error. Please try again.', 'err'); }
+    btn.disabled = false;
   });
 
   // ---- change password: live rule checklist and strength meter ----
@@ -102,5 +123,20 @@
       [cur, next, confirmPw].forEach(input => { input.type = e.target.checked ? 'text' : 'password'; });
     });
     check();
+
+    pwForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      check();
+      if (!pwForm.reportValidity()) return;
+      const btn = pwForm.querySelector('[type=submit]');
+      btn.disabled = true;
+      const data = new FormData(pwForm); data.append('action', 'password');
+      try {
+        const r = await post(data);
+        if (r.success) { pwForm.reset(); check(); say(r.message, 'ok'); }
+        else say(r.message, 'err');
+      } catch { say('Network error. Please try again.', 'err'); }
+      btn.disabled = false;
+    });
   }
 })();

@@ -1,4 +1,4 @@
-/* New purchase request drawer: item rows (description and quantity). */
+/* New purchase request drawer: item rows (description, quantity, unit price) and the running total. */
 (() => {
   'use strict';
   const form = document.getElementById('prForm');
@@ -8,10 +8,29 @@
   const tpl = document.getElementById('prItemRow');
   const error = document.getElementById('prError');
 
-  const renumber = () => Array.from(body.rows).forEach((row, i) => {
-    row.querySelectorAll('[data-k]').forEach(input => { input.name = `items[${i}][${input.dataset.k}]`; });
-    row.querySelector('.icon-x').disabled = body.rows.length === 1;
-  });
+  const fmt = n => n.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const totalEl = document.getElementById('prTotal');
+  // Display only: the server recalculates the total from the item rows
+  const recalc = () => {
+    let total = 0;
+    Array.from(body.rows).forEach(row => {
+      const qty = parseInt(row.querySelector('[data-k=quantity]').value, 10) || 0;
+      const price = parseFloat(row.querySelector('[data-k=unit_price]').value) || 0;
+      const line = Math.round(qty * price * 100) / 100;
+      total += line;
+      row.querySelector('[data-line]').textContent = fmt(line);
+    });
+    if (totalEl) totalEl.textContent = fmt(total);
+  };
+
+  const renumber = () => {
+    Array.from(body.rows).forEach((row, i) => {
+      row.querySelectorAll('[data-k]').forEach(input => { input.name = `items[${i}][${input.dataset.k}]`; });
+      row.querySelector('.icon-x').disabled = body.rows.length === 1;
+    });
+    recalc();
+  };
+  body.addEventListener('input', recalc);
 
   const addRow = (item = null) => {
     body.append(tpl.content.cloneNode(true));
@@ -19,6 +38,9 @@
       const row = body.rows[body.rows.length - 1];
       row.querySelector('[data-k=description]').value = item.description;
       row.querySelector('[data-k=quantity]').value = item.quantity;
+      if (item.unit_price !== undefined && item.unit_price !== null && Number(item.unit_price) > 0) {
+        row.querySelector('[data-k=unit_price]').value = Number(item.unit_price).toFixed(2);
+      }
     }
     renumber();
   };

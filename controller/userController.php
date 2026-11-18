@@ -68,7 +68,9 @@ try {
     if (mb_strlen($d['position']) > 100) fail('Position must be 100 characters or fewer.');
     if (!$am->roleExists($d['role_id'])) fail('Choose a valid role.');
     if (!$am->departmentExists($d['department_id'])) fail('Choose a valid department.');
-    if ($targetId === null && mb_strlen($d['password']) < 8) fail('The temporary password must be at least 8 characters.');
+    if (($targetId === null || $d['password'] !== '') && (strlen($d['password']) < 8 || strlen($d['password']) > 72)) {
+        fail('The temporary password must be 8 to 72 characters.');
+    }
     if ($am->userValueTaken('email', $d['email'], $targetId)) fail('That email address is already used.');
     if (!$am->canAssignRole($d['role_id'], (bool)$d['is_active'], $targetId)) {
         fail($d['role_id'] === ROLE_ADMIN
@@ -80,7 +82,12 @@ try {
     }
 
     $am->saveUser($targetId, $d);
-    json_out(['success' => true, 'message' => $targetId === null ? 'User created.' : 'User updated.'], $targetId === null ? 201 : 200);
+    $passwordReset = $targetId !== null && $d['password'] !== '';
+    if ($passwordReset) {
+        $am->setPassword($targetId, $d['password']);
+        log_auth_event($user['user_id'], 'PASSWORD_RESET', sprintf('Set a temporary password for %s (%s)', $d['full_name'], $d['employee_code']));
+    }
+    json_out(['success' => true, 'message' => $targetId === null ? 'User created.' : ($passwordReset ? 'User updated and temporary password set.' : 'User updated.')], $targetId === null ? 201 : 200);
 } catch (Throwable $e) {
     error_log('User controller error: ' . $e->getMessage());
     json_out(['success' => false, 'message' => 'Unable to save the user: ' . $e->getMessage()], 500);

@@ -316,6 +316,27 @@ final class RequestModel
         return (int)$this->one('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND is_read = 0', [$userId])['n'];
     }
 
+    /** Mark one of the user's notifications (or all of them when $notificationId is null) as read. Returns rows changed. */
+    public function markNotificationsRead(int $userId, ?int $notificationId = null): int
+    {
+        $sql = 'UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0';
+        $params = [$userId];
+        if ($notificationId !== null) {
+            $sql .= ' AND notification_id = ?';
+            $params[] = $notificationId;
+        }
+        $st = $this->db->prepare($sql);
+        $st->execute($params);
+        return $st->rowCount();
+    }
+
+    /** Opening a request clears the user's unread alerts about it. */
+    public function markRequestNotificationsRead(int $userId, int $requestId): void
+    {
+        $this->db->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND request_id = ? AND is_read = 0')
+                 ->execute([$userId, $requestId]);
+    }
+
     /* ---------- audit ---------- */
 
     /** Admin sees everything; others see their own requests and requests they acted on. */

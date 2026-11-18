@@ -145,7 +145,7 @@ require __DIR__ . '/../components/layout_start.php';
         <div class="mc-drawer__field"><label for="uPosition">Position</label><input class="mc-drawer__input" id="uPosition" name="position" maxlength="100"></div>
         <div class="mc-drawer__field" id="uPasswordField"><label for="uPassword">Temporary password</label>
             <input class="mc-drawer__input" id="uPassword" name="password" type="password" minlength="8" autocomplete="new-password">
-            <p class="mc-drawer__hint">At least 8 characters. Stored only as a secure hash. The user should change it after first sign-in.</p>
+            <p class="mc-drawer__hint" id="uPasswordHint">At least 8 characters. Stored only as a secure hash. The user should change it after first sign-in.</p>
         </div>
         <div class="mc-drawer__field"><label><input type="checkbox" id="uActive" name="is_active" checked> Account active</label></div>
         <p class="mc-drawer__error" id="userError" role="alert"></p>

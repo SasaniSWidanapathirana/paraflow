@@ -48,12 +48,14 @@ final class PurchaseRequest
             throw new ValidationError('Needed-by date must be today or later.');
         }
 
-        // Costs are not collected on the request: only what is needed and how many
+        // Each item: description, quantity and estimated unit price. The total is always calculated here.
         $items = [];
+        $total = 0.0;
         foreach ($rawItems as $item) {
             $desc = trim((string)($item['description'] ?? ''));
             $qty  = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100000]]);
-            if ($desc === '' && ($item['quantity'] ?? '') === '') {
+            $rawPrice = trim((string)($item['unit_price'] ?? ''));
+            if ($desc === '' && ($item['quantity'] ?? '') === '' && $rawPrice === '') {
                 continue; // blank row
             }
             if ($desc === '' || mb_strlen($desc) > 255) {
@@ -62,12 +64,20 @@ final class PurchaseRequest
             if ($qty === false) {
                 throw new ValidationError('Quantity must be a whole number of at least 1.');
             }
-            $items[] = ['description' => $desc, 'quantity' => $qty, 'unit_price' => '0.00'];
+            if ($rawPrice === '' || !is_numeric($rawPrice) || (float)$rawPrice <= 0 || (float)$rawPrice > 99999999.99) {
+                throw new ValidationError('Enter an estimated unit price greater than 0 for every item.');
+            }
+            $price = round((float)$rawPrice, 2);
+            $total += round($qty * $price, 2);
+            $items[] = ['description' => $desc, 'quantity' => $qty, 'unit_price' => number_format($price, 2, '.', '')];
         }
         if (!$items) {
             throw new ValidationError('Add at least one item.');
         }
-        $total = 0.0;
+        $total = round($total, 2);
+        if ($total > 9999999999.99) {
+            throw new ValidationError('The estimated total is too large.');
+        }
         return ['items' => $items, 'total' => $total];
     }
 

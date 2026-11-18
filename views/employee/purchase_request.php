@@ -72,6 +72,7 @@ require __DIR__ . '/../components/layout_start.php';
                 <th data-sort="category">Category</th>
                 <th data-sort="title">Title</th>
                 <th data-sort="items" data-type="num" class="num">Items</th>
+                <th data-sort="amount" data-type="num" class="num">Amount (LKR)</th>
                 <th data-sort="needed">Needed by</th>
                 <th>Current stage</th>
                 <th data-sort="status">Status</th>
@@ -81,11 +82,12 @@ require __DIR__ . '/../components/layout_start.php';
             <?php foreach ($requests as $r): $id = (int)$r['request_id']; ?>
                 <tr class="row-link" tabindex="0" data-href="<?= e(url('views/common/request.php?id=' . $id)) ?>"
                     data-ref="<?= e($r['reference_no']) ?>" data-category="<?= e($r['category_name']) ?>" data-title="<?= e($r['title']) ?>"
-                    data-items="<?= (int)$r['total_qty'] ?>" data-needed="<?= e($r['needed_by_date']) ?>" data-status="<?= e($r['status']) ?>">
+                    data-items="<?= (int)$r['total_qty'] ?>" data-amount="<?= e($r['total_amount']) ?>" data-needed="<?= e($r['needed_by_date']) ?>" data-status="<?= e($r['status']) ?>">
                     <td class="ref"><?= e($r['reference_no']) ?></td>
                     <td><span class="tag tag--purchase"><?= e($r['category_name']) ?></span></td>
                     <td><?= e($r['title']) ?><span class="sub">Submitted <?= e(fmt_date($r['created_at'])) ?></span></td>
                     <td class="num"><?= (int)$r['total_qty'] ?><span class="sub"><?= (int)$r['item_count'] ?> line(s)</span></td>
+                    <td class="num"><?= e(money($r['total_amount'], false)) ?></td>
                     <td><?= e(fmt_date($r['needed_by_date'])) ?></td>
                     <td><?= e($r['current_step_name'] ?? ($r['status'] === 'Returned' ? 'Awaiting your correction' : '—')) ?></td>
                     <td><span class="badge <?= e(status_class($r['status'])) ?>"><?= e($r['status']) ?></span></td>

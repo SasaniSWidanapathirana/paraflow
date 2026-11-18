@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Read-only queries for the Administrator screens (users, roles, workflows, rules). */
+/** Queries and saves for the Administrator and Head of Operations screens (users, roles, workflows, rules). */
 final class AdminModel
 {
     public function __construct(private PDO $db) {}
@@ -79,6 +79,11 @@ final class AdminModel
             $max = max($max, (int)substr($row['employee_code'], 2));
         }
         return 'PQ' . str_pad((string)($max + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    public function setPassword(int $userId, string $plain): void
+    {
+        $this->db->prepare('UPDATE users SET password_hash = ? WHERE user_id = ?')->execute([password_hash($plain, PASSWORD_DEFAULT), $userId]);
     }
 
     public function setUserActive(int $userId, bool $active): void
@@ -195,5 +200,85 @@ final class AdminModel
             'audit'        => $one('SELECT COUNT(*) FROM audit_log'),
             'workflows'    => $one('SELECT COUNT(*) FROM workflow_definitions WHERE is_active = 1'),
         ];
+    }
+
+    public function workflowExists(int $workflowId): bool
+    {
+        return (bool)$this->all('SELECT 1 FROM workflow_definitions WHERE workflow_id = ? LIMIT 1', [$workflowId]);
+    }
+
+    public function findStep(int $stepId): ?array
+    {
+        return $this->all('SELECT * FROM workflow_steps WHERE step_id = ?', [$stepId])[0] ?? null;
+    }
+
+    /** True when another step of the same workflow already uses this order number. */
+    public function stepOrderTaken(int $workflowId, int $order, int $exceptStepId = 0): bool
+    {
+        return (bool)$this->all('SELECT 1 FROM workflow_steps WHERE workflow_id = ? AND step_order = ? AND step_id <> ? LIMIT 1',
+                                [$workflowId, $order, $exceptStepId]);
+    }
+
+    /** Active steps a workflow would keep if $exceptStepId were switched off. */
+    public function otherActiveSteps(int $workflowId, int $exceptStepId): int
+    {
+        return (int)($this->all('SELECT COUNT(*) AS n FROM workflow_steps WHERE workflow_id = ? AND is_active = 1 AND step_id <> ?',
+                                [$workflowId, $exceptStepId])[0]['n'] ?? 0);
+    }
+
+    /** Add (no $stepId) or update a workflow step. Returns the step id. */
+    public function saveStep(?int $stepId, int $workflowId, array $d): int
+    {
+        if ($stepId === null) {
+            $this->db->prepare(
+                'INSERT INTO workflow_steps (workflow_id, step_order, step_name, approver_role_id, condition_field, condition_operator, condition_value, is_active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([$workflowId, $d['step_order'], $d['step_name'], $d['approver_role_id'], $d['condition_field'],
+                        $d['condition_operator'], $d['condition_value'], $d['is_active']]);
+            return (int)$this->db->lastInsertId();
+        }
+        $this->db->prepare(
+            'UPDATE workflow_steps SET step_order = ?, step_name = ?, approver_role_id = ?, condition_field = ?, condition_operator = ?,
+                    condition_value = ?, is_active = ? WHERE step_id = ?'
+        )->execute([$d['step_order'], $d['step_name'], $d['approver_role_id'], $d['condition_field'], $d['condition_operator'],
+                    $d['condition_value'], $d['is_active'], $stepId]);
+        return $stepId;
+    }
+
+    /** Primary key column of medical_benefit_rules, read from the table itself. */
+    public function benefitRuleKey(): string
+    {
+        static $key = null;
+        if ($key === null) {
+            $row = $this->db->query("SHOW KEYS FROM medical_benefit_rules WHERE Key_name = 'PRIMARY'")->fetch(PDO::FETCH_ASSOC);
+            $key = (string)($row['Column_name'] ?? 'rule_id');
+            if (!preg_match('/^[A-Za-z0-9_]+$/', $key)) {
+                throw new RuntimeException('Unexpected key column.');
+            }
+        }
+        return $key;
+    }
+
+    /** Update a medical benefit rule version (yearly limits per sub type and claim age). */
+    public function saveBenefitRule(int $ruleId, float $hospital, float $opd, int $maxAgeDays, string $effectiveFrom): void
+    {
+        $key = $this->benefitRuleKey();
+        $this->db->prepare(
+            "UPDATE medical_benefit_rules SET hospital_annual_limit = ?, opd_annual_limit = ?, max_claim_age_days = ?, effective_from = ?
+             WHERE `$key` = ?"
+        )->execute([$hospital, $opd, $maxAgeDays, $effectiveFrom, $ruleId]);
+    }
+
+    public function benefitRuleExists(int $ruleId): bool
+    {
+        $key = $this->benefitRuleKey();
+        return (bool)$this->all("SELECT 1 FROM medical_benefit_rules WHERE `$key` = ? LIMIT 1", [$ruleId]);
+    }
+
+    /** True when another rule version already starts on this date. */
+    public function ruleDateTaken(string $effectiveFrom, int $exceptRuleId): bool
+    {
+        $key = $this->benefitRuleKey();
+        return (bool)$this->all("SELECT 1 FROM medical_benefit_rules WHERE effective_from = ? AND `$key` <> ? LIMIT 1", [$effectiveFrom, $exceptRuleId]);
     }
 }

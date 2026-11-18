@@ -62,7 +62,7 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="claim-toolbar">
     <div class="nt-actions">
         <button type="button" class="nt-btn nt-btn--primary" id="refreshBtn" onclick="location.reload()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0 2 5.3"/><path d="M20 4v7h-7"/></svg>Refresh</button>
-        <button type="button" class="nt-btn nt-btn--soft" data-pending="Marking all notifications as read" <?= $unread ? '' : 'disabled' ?>><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Mark as read</button>
+        <button type="button" class="nt-btn nt-btn--soft" id="markAllRead" data-api="<?= e(url('controller/notificationController.php')) ?>" <?= $unread ? '' : 'disabled' ?>><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>Mark as read</button>
     </div>
     <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="notes" placeholder="Search notifications..." aria-label="Search notifications"></label>
 </div>
@@ -94,7 +94,7 @@ require __DIR__ . '/../components/layout_start.php';
     <table class="dt" data-table="notes">
         <tbody>
         <?php foreach ($notes as $n): [$cls, $ico] = $icon[$n['notif_type']] ?? ['tone-info', $icon['Info'][1]]; $isNew = !(int)$n['is_read']; ?>
-            <tr class="nt-card <?= e($cls) ?> <?= $isNew ? 'unread' : 'read' ?> <?= $n['request_id'] ? 'row-link' : '' ?>" data-type="<?= e($n['notif_type']) ?>" tabindex="0"
+            <tr class="nt-card <?= e($cls) ?> <?= $isNew ? 'unread' : 'read' ?> <?= $n['request_id'] ? 'row-link' : '' ?>" data-type="<?= e($n['notif_type']) ?>" data-note-id="<?= (int)$n['notification_id'] ?>" tabindex="0"
                 <?= $n['request_id'] ? 'data-href="' . e(url('views/common/request.php?id=' . (int)$n['request_id'])) . '"' : '' ?>>
                 <td class="nt-ic"><?= $ico ?></td>
                 <td class="nt-body">
@@ -111,4 +111,41 @@ require __DIR__ . '/../components/layout_start.php';
     <div class="empty" data-empty="notes" hidden><?= $notes ? 'No notifications match.' : 'You have no notifications yet.' ?></div>
     <div class="dt-foot"><span data-count="notes"></span><span>Click a notification to open its request</span></div>
 </div>
+<script>
+(() => {
+  const btn = document.getElementById('markAllRead');
+  if (!btn) return;
+  const api = btn.dataset.api;
+  const post = (fields, beacon = false) => {
+    const body = new FormData();
+    Object.entries(fields).forEach(([k, v]) => body.append(k, v));
+    body.append('csrf_token', window.pfCsrf ? window.pfCsrf() : (document.querySelector('meta[name="csrf-token"]')?.content || ''));
+    if (beacon && navigator.sendBeacon) return navigator.sendBeacon(api, body);
+    return fetch(api, { method: 'POST', body, credentials: 'same-origin' }).then(r => r.json());
+  };
+  const setRead = row => { row.classList.remove('unread'); row.classList.add('read'); row.querySelector('.nt-dot')?.remove(); };
+
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      const out = await post({ op: 'all' });
+      if (!out.success) throw new Error(out.message);
+      document.querySelectorAll('.nt-card.unread').forEach(setRead);
+      window.pfToast(out.message);
+    } catch (err) {
+      btn.disabled = false;
+      window.pfToast(err.message || 'Could not mark notifications as read.', true);
+    }
+  });
+
+  // Opening or clicking a notification marks it read
+  document.addEventListener('click', e => {
+    const row = e.target.closest('.nt-card.unread[data-note-id]');
+    if (!row) return;
+    post({ op: 'one', notification_id: row.dataset.noteId }, true);
+    setRead(row);
+    if (!document.querySelector('.nt-card.unread')) btn.disabled = true;
+  }, true);
+})();
+</script>
 <?php require __DIR__ . '/../components/layout_end.php'; ?>

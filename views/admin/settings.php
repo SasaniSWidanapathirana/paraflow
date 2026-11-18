@@ -8,6 +8,7 @@ $user = require_login([ROLE_HEAD]);
 $am = new AdminModel(db());
 $categories = $am->categories();
 $rules = $am->benefitRules();
+$ruleKey = $am->benefitRuleKey();
 $types = $am->requestTypes();
 
 $pageTitle = 'Categories & Rules';
@@ -69,7 +70,7 @@ require __DIR__ . '/../components/layout_start.php';
                     <td class="num"><?= e(money(subtype_annual_limit($r, 'OPD'))) ?></td>
                     <td class="num"><?= (int)$r['max_claim_age_days'] ?> days</td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="ruleDrawer"
-                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from']])) ?>'>Edit</button></td>
+                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from'], 'rId' => (int)$r[$ruleKey]])) ?>'>Edit</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -157,12 +158,14 @@ require __DIR__ . '/../components/layout_start.php';
 <div class="mc-drawer-backdrop" data-backdrop-for="ruleDrawer" hidden></div>
 <aside class="mc-drawer" id="ruleDrawer" role="dialog" aria-modal="true" aria-labelledby="ruleDrawerTitle" hidden>
     <div class="mc-drawer__header"><h2 id="ruleDrawerTitle">Benefit rule</h2><button type="button" class="mc-drawer__close" data-drawer-close aria-label="Close">&times;</button></div>
-    <form id="ruleForm" class="mc-drawer__body" data-pending="Saving the medical benefit rule">
-        <div class="mc-drawer__field"><label for="rHospital">Hospital charges: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rHospital" type="number" min="0" step="0.01" required></div>
-        <div class="mc-drawer__field"><label for="rOpd">OPD: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rOpd" type="number" min="0" step="0.01" required></div>
-        <div class="mc-drawer__field"><label for="rAge">Claims must be submitted within (days)</label><input class="mc-drawer__input" id="rAge" type="number" min="1" max="365" required></div>
-        <div class="mc-drawer__field"><label for="rFrom">Effective from</label><input class="mc-drawer__input" id="rFrom" type="date" required>
+    <form id="ruleForm" class="mc-drawer__body" action="<?= e(url('controller/benefitRuleController.php')) ?>" method="post" novalidate>
+        <input type="hidden" id="rId" name="rule_id">
+        <div class="mc-drawer__field"><label for="rHospital">Hospital charges: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rHospital" name="hospital_annual_limit" type="number" min="0" step="0.01" required></div>
+        <div class="mc-drawer__field"><label for="rOpd">OPD: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rOpd" name="opd_annual_limit" type="number" min="0" step="0.01" required></div>
+        <div class="mc-drawer__field"><label for="rAge">Claims must be submitted within (days)</label><input class="mc-drawer__input" id="rAge" name="max_claim_age_days" type="number" min="1" max="365" required></div>
+        <div class="mc-drawer__field"><label for="rFrom">Effective from</label><input class="mc-drawer__input" id="rFrom" name="effective_from" type="date" required>
             <p class="mc-drawer__hint">A new version replaces the previous rule from this date; earlier claims keep the rule they were checked against.</p></div>
+        <p class="mc-drawer__error" id="ruleError" role="alert"></p>
     </form>
     <div class="mc-drawer__footer"><button class="mc-drawer__submit" type="submit" form="ruleForm">Save rule</button><button class="mc-drawer__cancel" type="button" data-drawer-close>Cancel</button></div>
 </aside>

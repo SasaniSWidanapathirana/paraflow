@@ -23,7 +23,7 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
 </div>
 <div class="claim-toolbar">
-        <button type="button" class="claim-add" data-pending="Exporting the audit log to CSV"><span class="claim-add-icon"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 17v4h14v-4"/></svg></span><span>Export CSV</span></button>
+        <a class="claim-add" href="<?= e(url('controller/auditExport.php')) ?>" download style="text-decoration:none"><span class="claim-add-icon"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 17v4h14v-4"/></svg></span><span>Export CSV</span></a>
         <label class="search-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5"/></svg><input type="search" data-search="audit" placeholder="Search reference, user, details..." aria-label="Search audit log"></label>
     </div>
     <div class="filter-bar">

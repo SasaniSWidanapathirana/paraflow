@@ -25,6 +25,8 @@
 .pf-foot{display:flex;justify-content:flex-end;gap:14px;border-top:1px solid #eceef5;padding-top:22px}
 .pf-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:600;padding:11px 22px;border-radius:10px;cursor:pointer;border:1px solid transparent}
 .pf-btn--outline{background:#fff;border-color:#c9cbe0;color:#0e0e3a}.pf-btn--outline:hover{background:#f5f6fc}
+.pf-btn--danger{background:#fff;border-color:#f1c0c3;color:#c4141f}.pf-btn--danger:hover{background:#fdf1f2}
+.pf-btn[hidden]{display:none}
 .pf-btn--ghost{background:#eceef5;color:#555;border-color:#dcdeed}
 .pf-btn--primary{background:linear-gradient(90deg,#4a3fe0,#7a3ad8);color:#fff}
 .pf-btn:disabled{opacity:.55;cursor:not-allowed}

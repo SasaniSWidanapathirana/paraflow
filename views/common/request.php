@@ -24,6 +24,12 @@ if (!$request || !$rm->canView($user, $request)) {
     exit;
 }
 
+try {
+    $rm->markRequestNotificationsRead($user['user_id'], (int)$id);
+} catch (Throwable $e) {
+    error_log('Notifications not marked read: ' . $e->getMessage());
+}
+
 $isMedical  = (int)$request['request_type_id'] === TYPE_MEDICAL;
 $isOwner    = (int)$request['submitted_by'] === $user['user_id'];
 $medical    = $isMedical ? $rm->medicalDetails($id) : null;

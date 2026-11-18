@@ -1,10 +1,22 @@
+<?php
+require_once __DIR__ . '/../includes/functions.php';
 
+// Already signed in? Change the password from the profile page instead
+if ($loggedIn = current_user()) {
+    header('Location: ' . url('views/common/profile.php'));
+    exit;
+}
+
+// Result sent back by controller/forgotPassword.php
+$flash = $_SESSION['reset_flash'] ?? null;
+unset($_SESSION['reset_flash']);
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Paraflow – forgotpassword</title>
+<title>Paraflow – Reset password</title>
 <link rel="stylesheet" href="../public/css/login.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,21 +57,24 @@
     <section class="form-side">
       <div class="form-wrap">
         
-        <p class="back"> <a href="login.php"> < Back To Login </a></p>
+        <p class="back"> <a href="login.php">&lt; Back to sign in</a></p>
  
         <h2>Reset your password</h2>
-        <p class="subtitle">Enter the email that you used when you signed up to reset your password. </p>
+        <p class="subtitle">Enter the email address of your ParaFlow account.</p>
  
-        <form onsubmit="event.preventDefault();">
+        <form method="POST" action="/paraflow/controller/forgotPassword.php">
+          <?php if ($flash): ?>
+            <div class="form-error" role="<?= $flash['ok'] ? 'status' : 'alert' ?>"<?= $flash['ok'] ? ' style="background:#e9f8ef;border-color:#9fd8b4;color:#14653a"' : '' ?>><?= htmlspecialchars($flash['message']) ?></div>
+          <?php endif; ?>
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
           <div class="field">
-            <label class="field-label" for="username">Email</label>
-            <input class="input" id="email" type="text" placeholder="Email" autocomplete="Email">
+            <label class="field-label" for="email">Email</label>
+            <input class="input" id="email" name="email" type="email" placeholder="Email" autocomplete="email" maxlength="150" required>
           </div>
 
- 
-          <button class="btn" type="submit">Send Reset OTP</button>
- 
-          
+          <button class="btn" type="submit">Request password reset</button>
+
+          <p class="help">ParaFlow does not send email. Your request goes to the Administrator, who will set a temporary password and give it to you in person.</p>
         </form>
       </div>
     </section>
