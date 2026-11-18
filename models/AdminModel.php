@@ -25,7 +25,7 @@ final class AdminModel
 
     public function findUser(int $userId): ?array
     {
-        return $this->all('SELECT user_id, role_id, is_active FROM users WHERE user_id = ?', [$userId])[0] ?? null;
+        return $this->all('SELECT user_id, employee_code, role_id, is_active FROM users WHERE user_id = ?', [$userId])[0] ?? null;
     }
 
     /** True when another account already uses this email or employee code. */

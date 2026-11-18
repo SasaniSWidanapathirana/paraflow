@@ -126,7 +126,7 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     <form id="userForm" class="mc-drawer__body" action="<?= e(url('controller/userController.php')) ?>" method="post" novalidate>
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="op" value="save">
         <input type="hidden" name="user_id" id="uId" value="">
         <div class="mc-drawer__field"><label for="uCode">Employee code</label><input class="mc-drawer__input" id="uCode" maxlength="20" value="<?= e($nextCode) ?>" disabled aria-describedby="uCodeHint">
             <p class="mc-drawer__hint" id="uCodeHint">Assigned automatically and cannot be changed.</p></div>

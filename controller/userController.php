@@ -30,7 +30,7 @@ function fail(string $message, int $code = 422): never
 
 try {
     $am = new AdminModel(db());
-    $action = (string)($_POST['op'] ?? '');
+    $action = (string)($_POST['op'] ?? $_POST['action'] ?? '');
     $targetId = (int)($_POST['user_id'] ?? 0) ?: null;
 
     if ($action === 'toggle') {
