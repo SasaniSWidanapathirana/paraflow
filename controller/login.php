@@ -1,6 +1,5 @@
 <?php
-session_start();
-
+// functions.php starts the session with the secure cookie settings
 // __DIR__ makes these paths work no matter where the script is called from
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../models/user.php';
@@ -67,14 +66,8 @@ if ((int)$user['status'] !== 1) {
     }
 
 
-    // Regenerate session ID after successful authentication
-    session_regenerate_id(true);
-
-
-    // Store user details in session
-    $_SESSION['user_id'] = $user['user_id'];
-    $_SESSION['email']   = $user['email'];
-    $_SESSION['role_id'] = $roleId;
+    // New session id + fresh session data (stops session fixation, starts the idle timer)
+    start_user_session(['user_id' => $user['user_id'], 'email' => $user['email'], 'role_id' => $roleId]);
 
     log_auth_event((int)$user['user_id'], 'LOGIN', 'Signed in');
 

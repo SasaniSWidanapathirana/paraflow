@@ -5,7 +5,21 @@
  */
 declare(strict_types=1);
 
+/** Sign out automatically after this many seconds without any activity. */
+const SESSION_IDLE_LIMIT = 30 * 60;
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    ini_set('session.use_strict_mode', '1');   // refuse session ids the server did not create
+    ini_set('session.use_only_cookies', '1');  // never accept a session id from the URL
+    ini_set('session.cache_limiter', 'nocache');
+    session_name('PARAFLOWSESSID');
+    session_set_cookie_params([
+        'lifetime' => 0,                       // cookie ends when the browser closes
+        'path'     => '/paraflow/',
+        'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'httponly' => true,                    // JavaScript cannot read it
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -105,6 +119,53 @@ function home_url(int $roleId): string
     };
 }
 
+/** Start a fresh signed-in session (called after the password is checked). */
+function start_user_session(array $account): void
+{
+    session_regenerate_id(true);
+    $_SESSION = [
+        'user_id'       => (int)$account['user_id'],
+        'email'         => $account['email'],
+        'role_id'       => (int)$account['role_id'],
+        'signed_in_at'  => time(),
+        'last_activity' => time(),
+        'user_agent'    => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+    ];
+}
+
+/**
+ * Remove everything about the current session: data, cookie and server file.
+ * $loginMessage is shown on the login page afterwards (e.g. "session expired").
+ */
+function end_user_session(?string $loginMessage = null): void
+{
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $p = session_get_cookie_params();
+        setcookie(session_name(), '', ['expires' => time() - 42000, 'path' => $p['path'], 'domain' => $p['domain'],
+                                       'secure' => $p['secure'], 'httponly' => $p['httponly'], 'samesite' => $p['samesite'] ?: 'Lax']);
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_destroy();
+    }
+    if ($loginMessage !== null) {
+        // New, empty session just to carry the message to the login page
+        session_start();
+        session_regenerate_id(true);
+        $_SESSION['login_error'] = $loginMessage;
+    }
+}
+
+/** Pages for signed-in users must never be kept by the browser (Back button after logout). */
+function no_cache_headers(): void
+{
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0, private');
+        header('Pragma: no-cache');
+        header('Expires: Sat, 01 Jan 2000 00:00:00 GMT');
+    }
+}
+
 /** The signed-in user (with role and department names), or null. */
 function current_user(): ?array
 {
@@ -116,6 +177,19 @@ function current_user(): ?array
     if ($id < 1) {
         return $user = null;
     }
+    // Idle too long, or the session cookie is being used from a different browser
+    $idle = time() - (int)($_SESSION['last_activity'] ?? 0);
+    $agent = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
+    if ($idle > SESSION_IDLE_LIMIT) {
+        log_auth_event($id, 'SESSION_EXPIRED', 'Signed out automatically after ' . intdiv(SESSION_IDLE_LIMIT, 60) . ' minutes without activity');
+        end_user_session('Your session expired after ' . intdiv(SESSION_IDLE_LIMIT, 60) . ' minutes without activity. Please sign in again.');
+        return $user = null;
+    }
+    if (isset($_SESSION['user_agent']) && !hash_equals($_SESSION['user_agent'], $agent)) {
+        end_user_session('Please sign in again.');
+        return $user = null;
+    }
+    $_SESSION['last_activity'] = time();
     $st = db()->prepare(
         'SELECT u.user_id, u.employee_code, u.full_name, u.first_name, u.last_name, u.email,
                 u.role_id, r.role_name, u.department_id, d.department_name, u.position, u.photo, u.is_active
@@ -127,8 +201,12 @@ function current_user(): ?array
     $st->execute([$id]);
     $row = $st->fetch();
     if (!$row || (int)$row['is_active'] !== 1) {
+        // Account deleted or deactivated by the Administrator while signed in
+        end_user_session($row ? 'Your account is inactive. Contact the Administrator.' : null);
         return $user = null;
     }
+    // Role changed by the Administrator: keep the session in step with the database
+    $_SESSION['role_id'] = (int)$row['role_id'];
     $row['role_id'] = (int)$row['role_id'];
     $row['department_id'] = (int)$row['department_id'];
     return $user = $row;
@@ -140,9 +218,12 @@ function current_user(): ?array
  */
 function require_login(array $roles = []): array
 {
+    no_cache_headers();
     $user = current_user();
     if (!$user) {
-        $_SESSION = [];
+        if (!empty($_SESSION['user_id'])) {
+            end_user_session();
+        }
         redirect('views/login.php');
     }
     if ($roles && !in_array($user['role_id'], $roles, true)) {

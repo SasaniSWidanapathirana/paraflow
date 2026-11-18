@@ -1,0 +1,2 @@
+# Internal code: PHP includes these files; the browser must never open them directly
+Require all denied

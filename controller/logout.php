@@ -1,33 +1,16 @@
 <?php
-session_start();
+// functions.php starts the session with the secure cookie settings
 require_once __DIR__ . '/../includes/functions.php';
+
+no_cache_headers();
 
 // Record the sign-out while we still know who it is
 if (!empty($_SESSION['user_id'])) {
     log_auth_event((int)$_SESSION['user_id'], 'LOGOUT', 'Signed out');
 }
 
-// Clear all session variables
-$_SESSION = [];
+// Clear the session data, delete the cookie and the server-side session file
+end_user_session();
 
-// Remove session cookie
-if (ini_get("session.use_cookies")) {
-    $params = session_get_cookie_params();
-
-    setcookie(
-        session_name(),
-        '',
-        time() - 42000,
-        $params['path'],
-        $params['domain'],
-        $params['secure'],
-        $params['httponly']
-    );
-}
-
-// Destroy session
-session_destroy();
-
-// Return to login page
-header("Location: /paraflow/views/login.php");
-exit;
+// Back to the login page; replace() in app.js keeps this out of the Back history
+redirect('views/login.php?logged_out=1');

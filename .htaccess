@@ -1,0 +1,11 @@
+# ParaFlow web server rules
+# No folder listings (e.g. browsing /paraflow/public/uploads/avatars/)
+Options -Indexes
+
+# Hidden files such as .gitignore and .htaccess
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+# The git repository folder (history of all the code)
+RedirectMatch 404 /\.git(/|$)

@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
 
+no_cache_headers();
+
 // Already logged in? Go straight to this role's dashboard
 if ($loggedIn = current_user()) {
     header("Location: " . home_url($loggedIn['role_id']));
@@ -9,6 +11,7 @@ if ($loggedIn = current_user()) {
 
 // Error + typed email sent back by controller/login.php
 $error    = $_SESSION['login_error'] ?? "";
+$signedOut = isset($_GET['logged_out']) && $error === "";
 $oldEmail = $_SESSION['old_email'] ?? "";
 unset($_SESSION['login_error'], $_SESSION['old_email']);
 ?>
@@ -71,6 +74,8 @@ unset($_SESSION['login_error'], $_SESSION['old_email']);
         <form method="POST" action="/paraflow/controller/login.php">
           <?php if ($error !== ""): ?>
             <div class="form-error" role="alert"><?= htmlspecialchars($error) ?></div>
+          <?php elseif ($signedOut): ?>
+            <div class="form-error" role="status" style="background:#e9f8ef;border-color:#9fd8b4;color:#14653a">You have been signed out.</div>
           <?php endif; ?>
 
           <div class="field">
