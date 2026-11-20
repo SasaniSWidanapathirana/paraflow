@@ -39,14 +39,15 @@ require __DIR__ . '/../components/layout_start.php';
     </div>
     <div class="dt-wrap">
         <table class="dt">
-            <thead><tr><th>Category</th><th class="num">Annual limit</th><th></th></tr></thead>
+            <thead><tr><th>Category</th><th class="num">Annual limit</th><th class="num">Quotation required above</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($categories as $c): ?>
                 <tr>
                     <td><b><?= e($c['category_name']) ?></b></td>
                     <td class="num"><?= ($c['annual_limit'] ?? null) !== null ? e(money($c['annual_limit'])) : '<span class="muted">Not set</span>' ?></td>
+                    <td class="num"><?= ($c['quotation_required_above'] ?? null) !== null ? e(money($c['quotation_required_above'])) : '<span class="muted">Optional</span>' ?></td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="catDrawer"
-                            data-fill='<?= e(json_encode(['catDrawerTitle' => 'Edit ' . $c['category_name'], 'cName' => $c['category_name'], 'cId' => $c['category_id'], 'cAnnual' => $c['annual_limit'] ?? '', 'cActive' => (int)$c['is_active']])) ?>'>Edit</button></td>
+                            data-fill='<?= e(json_encode(['catDrawerTitle' => 'Edit ' . $c['category_name'], 'cName' => $c['category_name'], 'cId' => $c['category_id'], 'cAnnual' => $c['annual_limit'] ?? '', 'cQuote' => $c['quotation_required_above'] ?? '', 'cActive' => (int)$c['is_active']])) ?>'>Edit</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -148,6 +149,8 @@ require __DIR__ . '/../components/layout_start.php';
         <div class="mc-drawer__field"><label for="cName">Category name</label><input class="mc-drawer__input" id="cName" name="category_name" maxlength="80" required></div>
         <div class="mc-drawer__field"><label for="cAnnual">Annual limit (LKR)</label><input class="mc-drawer__input" id="cAnnual" name="annual_limit" type="number" min="0" step="0.01" placeholder="Leave empty for no limit">
             <p class="mc-drawer__hint">Yearly spending limit for this purchase category.</p></div>
+        <div class="mc-drawer__field"><label for="cQuote">Quotation required above (LKR)</label><input class="mc-drawer__input" id="cQuote" name="quotation_required_above" type="number" min="0" step="0.01" placeholder="Leave empty to keep the quotation optional">
+            <p class="mc-drawer__hint">Requests with an estimated total above this amount must attach a supplier quotation. Use 0 to always require one.</p></div>
         <div class="mc-drawer__field"><label><input type="checkbox" id="cActive" name="is_active" value="1"> Category available on the request form</label></div>
         <p class="mc-drawer__error" id="catError" role="alert"></p>
     </form>

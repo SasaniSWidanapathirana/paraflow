@@ -163,10 +163,10 @@ final class AdminModel
     }
 
     /** Update a purchase category's name, yearly limit and availability. */
-    public function saveCategory(int $categoryId, string $name, ?float $annualLimit, bool $active): void
+    public function saveCategory(int $categoryId, string $name, ?float $annualLimit, bool $active, ?float $quotationAbove = null): void
     {
-        $this->db->prepare('UPDATE purchase_categories SET category_name = ?, annual_limit = ?, is_active = ? WHERE category_id = ?')
-                 ->execute([$name, $annualLimit, $active ? 1 : 0, $categoryId]);
+        $this->db->prepare('UPDATE purchase_categories SET category_name = ?, annual_limit = ?, quotation_required_above = ?, is_active = ? WHERE category_id = ?')
+                 ->execute([$name, $annualLimit, $quotationAbove, $active ? 1 : 0, $categoryId]);
     }
 
     public function categoryNameTaken(string $name, int $exceptId): bool

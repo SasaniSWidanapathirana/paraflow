@@ -33,6 +33,7 @@ try {
     $id = (int)($_POST['category_id'] ?? 0);
     $name = trim((string)($_POST['category_name'] ?? ''));
     $rawLimit = trim((string)($_POST['annual_limit'] ?? ''));
+    $rawQuote = trim((string)($_POST['quotation_required_above'] ?? ''));
     $active = isset($_POST['is_active']);
 
     if (!$id || !$am->categoryExists($id)) fail('Category not found.', 404);
@@ -44,7 +45,13 @@ try {
         $limit = round((float)$rawLimit, 2);
     }
 
-    $am->saveCategory($id, $name, $limit, $active);
+    $quote = null;
+    if ($rawQuote !== '') {
+        if (!is_numeric($rawQuote) || (float)$rawQuote < 0 || (float)$rawQuote > 9999999999.99) fail('Quotation amount must be a number of 0 or more.');
+        $quote = round((float)$rawQuote, 2);
+    }
+
+    $am->saveCategory($id, $name, $limit, $active, $quote);
     json_out(['success' => true, 'message' => 'Category saved.']);
 } catch (Throwable $e) {
     error_log('Category controller error: ' . $e->getMessage());

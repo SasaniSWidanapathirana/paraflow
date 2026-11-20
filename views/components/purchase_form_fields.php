@@ -1,7 +1,7 @@
 <?php
 /**
  * Purchase request fields, shared by the New Request drawer and the Correct & Resubmit drawer.
- * Expects: $categories. Optional: $pf (current values), $correcting (bool), $currentFiles (attachments).
+ * Expects: $categories. Optional: $pf (current values), $correcting (bool), $currentFiles (current quotation files).
  * Item rows (description, quantity, estimated unit price) are added by purchaseRequests.js (pre-filled from the form's data-items).
  */
 $pf = $pf ?? ['category_id' => '', 'title' => '', 'needed_by' => '', 'justification' => ''];
@@ -36,6 +36,20 @@ $correcting = $correcting ?? false;
 <div class="mc-drawer__field">
     <label for="prJustification">Business justification</label>
     <textarea class="mc-drawer__textarea" id="prJustification" name="justification" maxlength="2000" placeholder="Why is this needed and what happens without it?" required><?= e($pf['justification']) ?></textarea>
+</div>
+<div class="mc-drawer__field">
+    <label for="prQuotation"><?= $correcting ? 'Upload a new supplier quotation' : 'Supplier quotation (PDF or image)' ?></label>
+    <?php if ($correcting && !empty($currentFiles)): ?>
+        <p class="mc-drawer__hint" style="margin:0 5px 8px">Current: <?= e(implode(', ', array_map(fn($f) => $f['original_name'] . ' (rev ' . $f['revision_no'] . ')', $currentFiles))) ?></p>
+    <?php endif; ?>
+    <div class="mc-drawer__file-picker" data-file-picker>
+        <button type="button" class="mc-drawer__pick">Choose file</button>
+        <span class="mc-drawer__file-name" data-file-name>No file selected</span>
+        <input id="prQuotation" name="quotation" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden>
+    </div>
+    <p class="mc-drawer__hint" id="prQuoteHint"><?= $correcting
+        ? 'Optional unless required · saved as a new revision; earlier files stay on record · Max 5 MB'
+        : 'Optional · PDF, JPG, PNG or WebP · Maximum 5 MB' ?></p>
 </div>
 <template id="prItemRow">
     <tr>

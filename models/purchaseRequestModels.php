@@ -78,6 +78,11 @@ final class PurchaseRequest
         if ($total > 9999999999.99) {
             throw new ValidationError('The estimated total is too large.');
         }
+        $quoteLimit = $category['quotation_required_above'] ?? null;
+        if ($quoteLimit !== null && $quoteLimit !== '' && $total > (float)$quoteLimit && !$hasQuotation) {
+            throw new ValidationError(sprintf('A supplier quotation is required for %s requests above LKR %s.',
+                $category['category_name'], number_format((float)$quoteLimit, 2)));
+        }
         return ['items' => $items, 'total' => $total];
     }
 

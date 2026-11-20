@@ -1,4 +1,4 @@
-/* New purchase request drawer: item rows (description, quantity, unit price) and the running total. */
+/* Purchase request drawer: item rows (description, quantity, unit price), the running total and the quotation rule. */
 (() => {
   'use strict';
   const form = document.getElementById('prForm');
@@ -21,7 +21,31 @@
       row.querySelector('[data-line]').textContent = fmt(line);
     });
     if (totalEl) totalEl.textContent = fmt(total);
+    updateQuoteHint(total);
   };
+
+  // Quotation: required when the estimated total is above the category's quotation limit
+  const category = document.getElementById('prCategory');
+  const quote = document.getElementById('prQuotation');
+  const quoteHint = document.getElementById('prQuoteHint');
+  const hasQuote = form.dataset.hasQuote === '1';
+  let quoteNeeded = false;
+  const currentTotal = () => Array.from(body.rows).reduce((sum, row) =>
+    sum + Math.round((parseInt(row.querySelector('[data-k=quantity]').value, 10) || 0) * (parseFloat(row.querySelector('[data-k=unit_price]').value) || 0) * 100) / 100, 0);
+  function updateQuoteHint(total) {
+    if (!quoteHint || !category) return;
+    const limit = parseFloat(category.selectedOptions[0]?.dataset.quote ?? '');
+    quoteNeeded = !Number.isNaN(limit) && total > limit;
+    const base = 'PDF, JPG, PNG or WebP · Maximum 5 MB';
+    if (quoteNeeded) {
+      quoteHint.textContent = hasQuote
+        ? `Required above LKR ${fmt(limit)} · already attached; upload only to replace it (saved as a new revision) · ${base}`
+        : `Required · this category needs a supplier quotation above LKR ${fmt(limit)} · ${base}`;
+    } else {
+      quoteHint.textContent = (Number.isNaN(limit) ? 'Optional · ' : `Optional up to LKR ${fmt(limit)} · `) + base;
+    }
+  }
+  category?.addEventListener('change', () => updateQuoteHint(currentTotal()));
 
   const renumber = () => {
     Array.from(body.rows).forEach((row, i) => {
@@ -57,6 +81,10 @@
     e.preventDefault();
     error.textContent = '';
     if (!form.reportValidity()) return;
+    const file = quote?.files[0];
+    if (quoteNeeded && !file && !hasQuote) { error.textContent = 'Please attach the supplier quotation for this request.'; return; }
+    if (file && !['application/pdf', 'image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { error.textContent = 'Only PDF, JPG, PNG or WebP files are allowed.'; return; }
+    if (file && file.size > 5 * 1024 * 1024) { error.textContent = 'Quotation must be 5 MB or smaller.'; return; }
 
     const result = await window.pfSubmitForm(form, error);
     if (result) {

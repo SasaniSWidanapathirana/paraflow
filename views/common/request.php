@@ -89,6 +89,7 @@ if ($canCorrect) {
         require_once __DIR__ . '/../../models/purchaseRequestModels.php';
         $categories = (new PurchaseRequest(db()))->activeCategories();
         $pf = ['category_id' => $purchase['category_id'], 'title' => $request['title'], 'needed_by' => $purchase['needed_by_date'], 'justification' => $purchase['business_justification']];
+        $currentFiles = array_filter($files, fn($f) => $f['document_group'] === 'quotation');
         $prItems = array_map(fn($it) => ['description' => $it['item_description'], 'quantity' => (int)$it['quantity'], 'unit_price' => $it['estimated_unit_price']], $items);
         $prSteps = array_map(fn($s) => ['name' => $s['step_name'], 'role' => $s['role_name'], 'field' => $s['condition_field'], 'op' => $s['condition_operator'], 'value' => $s['condition_value']], $workflow->steps((int)$request['workflow_id']));
         $extraJs[] = 'purchaseRequests.js';
