@@ -237,8 +237,8 @@ $I = [
                     <div class="field">
                         <label for="eligible">Eligible amount (LKR)</label>
                         <input class="input" id="eligible" name="eligible_amount" type="number" min="0" step="0.01"
-                               value="<?= e(number_format((float)min($medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
-                        <p class="hint">Pre-filled from the configured limits. Adjust if only part is eligible.</p>
+                               value="<?= e(number_format((float)min($medical['eligible_amount'] ?? $medical['claim_amount'], $medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
+                        <p class="hint"><?= $medical['eligible_amount'] !== null ? 'Set by the previous reviewer. Change it only if you disagree.' : 'Pre-filled from the configured limits. Adjust if only part is eligible.' ?></p>
                     </div>
                     <?php endif; ?>
                     <div class="field">

@@ -208,8 +208,8 @@ final class RequestModel
         $sql = 'SELECT q.*, r.created_at, r.submission_cycle, r.request_type_id,
                        DATEDIFF(CURDATE(), DATE(q.updated_at)) AS waiting_days
                 FROM v_pending_queue q JOIN requests r ON r.request_id = q.request_id
-                WHERE q.approver_role_id = ?';
-        $params = [$user['role_id']];
+                WHERE q.approver_role_id = ? AND r.submitted_by <> ?';
+        $params = [$user['role_id'], $user['user_id']];
         return $this->all($sql . ' ORDER BY q.updated_at ASC', $params);
     }
 

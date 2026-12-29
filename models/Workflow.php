@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/uploads.php'; // ValidationError
+
 /**
  * Common workflow engine helpers shared by medical claims and purchase requests.
  * Routing comes from workflow_steps, so changing a step, role or threshold
@@ -96,6 +98,44 @@ final class Workflow
         return $steps;
     }
 
+    /** True when the submitter is the only active person in a role, so nobody could review that step. */
+    private function onlySubmitterHolds(int $roleId, int $submittedBy): bool
+    {
+        $st = $this->db->prepare('SELECT user_id FROM users WHERE role_id = ? AND is_active = 1');
+        $st->execute([$roleId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) === [$submittedBy];
+    }
+
+    /**
+     * First step after $afterOrder that someone other than the submitter can review.
+     * Nobody may approve their own request, so a step whose only reviewer is the submitter
+     * is recorded as Skipped and the request moves on to the next step.
+     */
+    private function nextStep(array $route, int $afterOrder, int $requestId, int $cycle, int $submittedBy): ?array
+    {
+        $skipped = [];
+        $next = null;
+        foreach ($route as $step) {
+            if ((int)$step['step_order'] <= $afterOrder) {
+                continue;
+            }
+            if (!$this->onlySubmitterHolds((int)$step['approver_role_id'], $submittedBy)) {
+                $next = $step;
+                break;
+            }
+            $skipped[] = $step;
+        }
+        if (!$next && $afterOrder === 0) {
+            // Every step belongs to the submitter: never let a request through without a review
+            throw new ValidationError('Nobody else can review this request at the moment. Please contact the Administrator.');
+        }
+        $st = $this->db->prepare("INSERT INTO request_approvals (request_id, step_id, cycle_no, status, comment) VALUES (?, ?, ?, 'Skipped', ?)");
+        foreach ($skipped as $step) {
+            $st->execute([$requestId, $step['step_id'], $cycle, 'Skipped: the submitter is the only ' . $step['role_name'] . ' and cannot review their own request']);
+        }
+        return $next;
+    }
+
     /**
      * Put a newly inserted request onto its first applicable step:
      * pending approval row, current step, audit entry and approver alerts.
@@ -107,7 +147,7 @@ final class Workflow
         if (!$route) {
             throw new RuntimeException('Workflow has no applicable steps.');
         }
-        $first = $route[0];
+        $first = $this->nextStep($route, 0, $requestId, 1, $submittedBy);
 
         $this->db->prepare("UPDATE requests SET current_step_id = ?, status = 'In Review' WHERE request_id = ?")
                  ->execute([$first['step_id'], $requestId]);
@@ -201,13 +241,8 @@ final class Workflow
                 $orderSt = $this->db->prepare('SELECT step_order FROM workflow_steps WHERE step_id = ?');
                 $orderSt->execute([$approval['step_id']]);
                 $currentOrder = (int)$orderSt->fetchColumn();
-                $next = null;
-                foreach ($this->routeFor((int)$request['workflow_id'], (float)$request['total_amount']) as $step) {
-                    if ((int)$step['step_order'] > $currentOrder) {
-                        $next = $step;
-                        break;
-                    }
-                }
+                $next = $this->nextStep($this->routeFor((int)$request['workflow_id'], (float)$request['total_amount']),
+                                        $currentOrder, $requestId, (int)$request['submission_cycle'], (int)$request['submitted_by']);
                 if ($next) {
                     $this->db->prepare("UPDATE requests SET current_step_id = ? WHERE request_id = ?")
                              ->execute([$next['step_id'], $requestId]);
@@ -270,7 +305,7 @@ final class Workflow
         if (!$route) {
             throw new RuntimeException('Workflow has no applicable steps.');
         }
-        $first = $route[0];
+        $first = $this->nextStep($route, 0, $requestId, $cycle, $userId);
 
         $this->db->prepare("UPDATE requests SET status = 'In Review', current_step_id = ?, submission_cycle = ?, completed_at = NULL WHERE request_id = ?")
                  ->execute([$first['step_id'], $cycle, $requestId]);

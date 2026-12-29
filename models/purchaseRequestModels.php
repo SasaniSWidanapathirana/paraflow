@@ -86,6 +86,33 @@ final class PurchaseRequest
         return ['items' => $items, 'total' => $total];
     }
 
+    /**
+     * The category's approved and waiting requests for the year may not go above its yearly limit.
+     * The category row is locked so two requests sent together cannot both use the same balance.
+     * Must run inside the caller's transaction. Throws ValidationError.
+     */
+    private function checkCategoryLimit(int $categoryId, float $total, int $year, int $exceptRequestId = 0): void
+    {
+        $st = $this->db->prepare('SELECT category_name, annual_limit FROM purchase_categories WHERE category_id = ? FOR UPDATE');
+        $st->execute([$categoryId]);
+        $category = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$category || $category['annual_limit'] === null) {
+            return; // no yearly limit set
+        }
+        $used = $this->db->prepare(
+            "SELECT COALESCE(SUM(r.total_amount), 0)
+             FROM requests r JOIN purchase_requests pr ON pr.request_id = r.request_id
+             WHERE pr.category_id = ? AND YEAR(r.created_at) = ? AND r.request_id <> ?
+               AND r.status IN ('In Review', 'Returned', 'Approved')"
+        );
+        $used->execute([$categoryId, $year, $exceptRequestId]);
+        $remaining = max(0.0, (float)$category['annual_limit'] - (float)$used->fetchColumn());
+        if ($total > $remaining + 0.004) {
+            throw new ValidationError(sprintf('This request is above the remaining %d budget for %s (LKR %s left of LKR %s).',
+                $year, $category['category_name'], number_format($remaining, 2), number_format((float)$category['annual_limit'], 2)));
+        }
+    }
+
     public function create(int $userId, array $d, array $items, float $total, ?array $quotation): array
     {
         $workflow = new Workflow($this->db);
@@ -96,6 +123,7 @@ final class PurchaseRequest
         }
         $this->db->beginTransaction();
         try {
+            $this->checkCategoryLimit((int)$d['category_id'], $total, (int)date('Y'));
             $this->db->prepare(
                 "INSERT INTO requests (reference_no, request_type_id, workflow_id, submitted_by, title, total_amount, status)
                  VALUES (?, ?, ?, ?, ?, ?, 'In Review')"
@@ -145,6 +173,7 @@ final class PurchaseRequest
             if ($lock->fetchColumn() !== 'Returned') {
                 throw new ValidationError('This request is no longer waiting for your correction.');
             }
+            $this->checkCategoryLimit((int)$d['category_id'], $total, (int)substr((string)$request['created_at'], 0, 4), $id);
             $this->db->prepare('UPDATE requests SET title = ?, total_amount = ? WHERE request_id = ?')
                      ->execute([$d['title'], $total, $id]);
             $this->db->prepare('UPDATE purchase_requests SET category_id = ?, business_justification = ?, needed_by_date = ? WHERE request_id = ?')

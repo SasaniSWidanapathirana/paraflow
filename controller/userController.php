@@ -44,6 +44,7 @@ try {
                 : 'Another Head of Operations is already active. Only one is allowed.');
         }
         $am->setUserActive($targetId, $activate);
+        log_auth_event($user['user_id'], $activate ? 'USER_ACTIVATED' : 'USER_DEACTIVATED', sprintf('%s (%s)', $target['full_name'], $target['employee_code']));
         json_out(['success' => true, 'message' => $activate ? 'User reactivated.' : 'User deactivated.']);
     }
 
@@ -82,10 +83,27 @@ try {
     }
 
     $am->saveUser($targetId, $d);
+
+    // Audit: who was added, or exactly what changed
+    $label = sprintf('%s (%s)', $d['full_name'], $d['employee_code']);
+    if (!$existing) {
+        log_auth_event($user['user_id'], 'USER_CREATED', $label . ', role ' . ROLE_NAMES[$d['role_id']]);
+    } else {
+        $departments = array_column($am->departments(), 'department_name', 'department_id');
+        $changes = [];
+        foreach (['full_name' => 'name', 'email' => 'email', 'position' => 'position'] as $field => $title) {
+            if ((string)$existing[$field] !== $d[$field]) $changes[] = sprintf('%s "%s" to "%s"', $title, $existing[$field], $d[$field]);
+        }
+        if ((int)$existing['role_id'] !== $d['role_id']) $changes[] = sprintf('role %s to %s', ROLE_NAMES[(int)$existing['role_id']] ?? '?', ROLE_NAMES[$d['role_id']] ?? '?');
+        if ((int)$existing['department_id'] !== $d['department_id']) $changes[] = sprintf('department %s to %s', $departments[(int)$existing['department_id']] ?? '?', $departments[$d['department_id']] ?? '?');
+        if ((int)$existing['is_active'] !== $d['is_active']) $changes[] = $d['is_active'] ? 'activated' : 'deactivated';
+        if ($changes) log_auth_event($user['user_id'], 'USER_UPDATED', $label . ': ' . implode('; ', $changes));
+    }
     $passwordReset = $targetId !== null && $d['password'] !== '';
     if ($passwordReset) {
         $am->setPassword($targetId, $d['password']);
         log_auth_event($user['user_id'], 'PASSWORD_RESET', sprintf('Set a temporary password for %s (%s)', $d['full_name'], $d['employee_code']));
+        log_auth_event($user['user_id'], 'LOGIN_UNLOCKED', 'Sign-in unlocked for ' . $d['email']);
     }
     json_out(['success' => true, 'message' => $targetId === null ? 'User created.' : ($passwordReset ? 'User updated and temporary password set.' : 'User updated.')], $targetId === null ? 201 : 200);
 } catch (Throwable $e) {

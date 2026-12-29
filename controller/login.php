@@ -35,6 +35,12 @@ $userObj = new User($conn);
 
 $user = $userObj->findByEmail($email);
 
+$loginEmail = mb_substr(strtolower($email), 0, 150);
+$loginId    = $user ? (int)$user['user_id'] : null;
+if (login_locked($loginId, $loginEmail)) {
+    loginFailed('Too many failed attempts. Please wait ' . LOGIN_LOCK_MINUTES . ' minutes, or contact the Administrator.', $email);
+}
+
 $valid = false;
 if ($user) {
     $stored = $user['password'];
@@ -50,6 +56,7 @@ if ($user) {
 }
 
 if (!$valid) {
+    record_failed_login($loginId, $loginEmail);
     loginFailed("Invalid email or password.", $email);
 }
 

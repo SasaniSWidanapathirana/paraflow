@@ -9,7 +9,7 @@ function profileResponse(int $status, array $body): never {
     echo json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     exit;
 }
-if (empty($_SESSION['user_id'])) profileResponse(401, ['success'=>false,'message'=>'Please sign in.']);
+if (!current_user()) profileResponse(401, ['success'=>false,'message'=>'Please sign in.']);
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') profileResponse(405, ['success'=>false,'message'=>'Method not allowed.']);
 $expected = $_SESSION['csrf_token'] ?? '';
 $provided = $_POST['csrf_token'] ?? '';
@@ -105,6 +105,7 @@ try {
         }
         $model->setPassword($uid, $next);
         session_regenerate_id(true);
+        refresh_password_mark($uid); // other devices are signed out, this one stays
         log_auth_event($uid, 'PASSWORD_CHANGED', 'Changed own password from the profile page');
         profileResponse(200, ['success'=>true,'message'=>'Password updated.']);
     }

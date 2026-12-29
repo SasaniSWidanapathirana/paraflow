@@ -29,13 +29,14 @@ require __DIR__ . '/../components/layout_start.php';
 .st-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch;height:calc(100vh - 230px);min-height:340px}
 .st-row>.panel{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;overflow:hidden}
 .st-row .dt-wrap{flex:1 1 0;min-height:0;overflow:auto}
+.st-row .dt th{white-space:normal;line-height:1.35}
 @media(max-width:1200px){.st-row{grid-template-columns:1fr;height:auto}.st-row .dt-wrap{max-height:360px}}
 </style>
 <div class="st-row">
 <div class="panel">
     <div class="panel-head">Purchase Categories
-        <!-- <button type="button" class="btn btn--outline btn--sm" data-drawer-open="catDrawer"
-                data-fill='<?= e(json_encode(['catDrawerTitle' => 'Add category', 'cName' => '', 'cAnnual' => '', 'cActive' => 1])) ?>'>+ Add category</button> -->
+        <button type="button" class="btn btn--outline btn--sm" data-drawer-open="catDrawer"
+                data-fill='<?= e(json_encode(['catDrawerTitle' => 'Add category', 'cId' => '', 'cName' => '', 'cAnnual' => '', 'cQuote' => '', 'cActive' => 1])) ?>'>+ Add category</button>
     </div>
     <div class="dt-wrap">
         <table class="dt">

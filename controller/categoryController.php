@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Head of Operations: edit a purchase category (name, yearly limit, availability).
- * POST category_id, category_name, annual_limit (optional), is_active.
+ * Head of Operations: add or edit a purchase category (name, yearly limit, quotation rule, availability).
+ * POST category_id (empty when adding), category_name, annual_limit (optional), is_active.
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../models/AdminModel.php';
@@ -36,7 +36,8 @@ try {
     $rawQuote = trim((string)($_POST['quotation_required_above'] ?? ''));
     $active = isset($_POST['is_active']);
 
-    if (!$id || !$am->categoryExists($id)) fail('Category not found.', 404);
+    $before = $id ? $am->findCategory($id) : null;
+    if ($id && !$before) fail('Category not found.', 404);
     if ($name === '' || mb_strlen($name) > 80) fail('Enter a category name of up to 80 characters.');
     if ($am->categoryNameTaken($name, $id)) fail('That category name is already used.');
     $limit = null;
@@ -51,8 +52,25 @@ try {
         $quote = round((float)$rawQuote, 2);
     }
 
-    $am->saveCategory($id, $name, $limit, $active, $quote);
-    json_out(['success' => true, 'message' => 'Category saved.']);
+    if (!$before) {
+        $am->addCategory($name, $limit, $active, $quote);
+    } else {
+        $am->saveCategory($id, $name, $limit, $active, $quote);
+    }
+
+    // Audit: the new values, and the old ones when editing
+    $describe = static fn(string $n, ?float $l, ?float $q, bool $a): string => sprintf('%s: yearly limit %s, quotation above %s, %s',
+        $n, $l === null ? 'none' : number_format($l, 2), $q === null ? 'none' : number_format($q, 2), $a ? 'available' : 'not available');
+    $now = $describe($name, $limit, $quote, $active);
+    if (!$before) {
+        log_auth_event($user['user_id'], 'CATEGORY_CREATED', $now);
+    } else {
+        $old = $describe($before['category_name'],
+            $before['annual_limit'] === null ? null : (float)$before['annual_limit'],
+            $before['quotation_required_above'] === null ? null : (float)$before['quotation_required_above'], (int)$before['is_active'] === 1);
+        if ($old !== $now) log_auth_event($user['user_id'], 'CATEGORY_UPDATED', $now . ' (was ' . $old . ')');
+    }
+    json_out(['success' => true, 'message' => $before ? 'Category saved.' : 'Category added.'], $before ? 200 : 201);
 } catch (Throwable $e) {
     error_log('Category controller error: ' . $e->getMessage());
     json_out(['success' => false, 'message' => 'Unable to save the category: ' . $e->getMessage()], 500);

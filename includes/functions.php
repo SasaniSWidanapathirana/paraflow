@@ -89,6 +89,50 @@ function log_auth_event(int $userId, string $action, string $details): void
     }
 }
 
+/** Wrong passwords allowed for one email before sign-in is paused, and for how long. */
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_LOCK_MINUTES = 15;
+
+/** Record a failed sign-in. Unknown emails are recorded too, so the reply never shows which accounts exist. */
+function record_failed_login(?int $userId, string $email): void
+{
+    try {
+        db()->prepare(
+            "INSERT INTO audit_log (request_id, user_id, action, old_status, new_status, details, ip_address)
+             VALUES (NULL, ?, 'LOGIN_FAILED', NULL, NULL, ?, ?)"
+        )->execute([$userId, 'Failed sign-in for ' . $email, $_SERVER['REMOTE_ADDR'] ?? null]);
+    } catch (Throwable $e) {
+        error_log('Audit LOGIN_FAILED not recorded: ' . $e->getMessage());
+    }
+}
+
+/** True after too many wrong passwords in a row for this email. A successful sign-in or a password reset starts the count again. */
+function login_locked(?int $userId, string $email): bool
+{
+    $st = db()->prepare(
+        "SELECT COUNT(*) FROM audit_log
+         WHERE action = 'LOGIN_FAILED' AND details = ? AND created_at > NOW() - INTERVAL " . LOGIN_LOCK_MINUTES . " MINUTE
+           AND audit_id > (SELECT COALESCE(MAX(ok.audit_id), 0) FROM audit_log ok
+                           WHERE (ok.action = 'LOGIN' AND ok.user_id = ?) OR (ok.action = 'LOGIN_UNLOCKED' AND ok.details = ?))"
+    );
+    $st->execute(['Failed sign-in for ' . $email, $userId, 'Sign-in unlocked for ' . $email]);
+    return (int)$st->fetchColumn() >= LOGIN_MAX_FAILURES;
+}
+
+/** Changes whenever the password changes; kept in the session so a password change ends older sessions. */
+function password_mark(string $passwordHash): string
+{
+    return hash('sha256', $passwordHash);
+}
+
+/** After changing your own password: keep this session signed in while every other one ends. */
+function refresh_password_mark(int $userId): void
+{
+    $st = db()->prepare('SELECT password_hash FROM users WHERE user_id = ?');
+    $st->execute([$userId]);
+    $_SESSION['password_mark'] = password_mark((string)$st->fetchColumn());
+}
+
 function url(string $path = ''): string
 {
     return BASE_URL . '/' . ltrim($path, '/');
@@ -131,6 +175,7 @@ function start_user_session(array $account): void
         'last_activity' => time(),
         'user_agent'    => substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
     ];
+    refresh_password_mark((int)$account['user_id']);
 }
 
 /**
@@ -192,7 +237,7 @@ function current_user(): ?array
     $_SESSION['last_activity'] = time();
     $st = db()->prepare(
         'SELECT u.user_id, u.employee_code, u.full_name, u.first_name, u.last_name, u.email,
-                u.role_id, r.role_name, u.department_id, d.department_name, u.position, u.photo, u.is_active
+                u.role_id, r.role_name, u.department_id, d.department_name, u.position, u.photo, u.is_active, u.password_hash
          FROM users u
          JOIN roles r ON r.role_id = u.role_id
          JOIN departments d ON d.department_id = u.department_id
@@ -205,6 +250,14 @@ function current_user(): ?array
         end_user_session($row ? 'Your account is inactive. Contact the Administrator.' : null);
         return $user = null;
     }
+    // Password changed or reset since this session signed in
+    $mark = password_mark((string)$row['password_hash']);
+    unset($row['password_hash']);
+    if (!hash_equals($_SESSION['password_mark'] ?? $mark, $mark)) {
+        end_user_session('Your password was changed. Please sign in again.');
+        return $user = null;
+    }
+    $_SESSION['password_mark'] = $mark;
     // Role changed by the Administrator: keep the session in step with the database
     $_SESSION['role_id'] = (int)$row['role_id'];
     $row['role_id'] = (int)$row['role_id'];

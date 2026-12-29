@@ -25,7 +25,7 @@ final class AdminModel
 
     public function findUser(int $userId): ?array
     {
-        return $this->all('SELECT user_id, employee_code, role_id, is_active FROM users WHERE user_id = ?', [$userId])[0] ?? null;
+        return $this->all('SELECT user_id, employee_code, full_name, email, role_id, department_id, position, is_active FROM users WHERE user_id = ?', [$userId])[0] ?? null;
     }
 
     /** True when another account already uses this email or employee code. */
@@ -141,7 +141,8 @@ final class AdminModel
     {
         $flows = $this->all(
             'SELECT wd.*, rt.type_name, rt.type_code FROM workflow_definitions wd
-             JOIN request_types rt ON rt.request_type_id = wd.request_type_id ORDER BY wd.workflow_id'
+             JOIN request_types rt ON rt.request_type_id = wd.request_type_id
+             WHERE wd.is_active = 1 ORDER BY wd.workflow_id'
         );
         $steps = $this->all(
             'SELECT ws.*, r.role_name,
@@ -167,6 +168,19 @@ final class AdminModel
     {
         $this->db->prepare('UPDATE purchase_categories SET category_name = ?, annual_limit = ?, quotation_required_above = ?, is_active = ? WHERE category_id = ?')
                  ->execute([$name, $annualLimit, $quotationAbove, $active ? 1 : 0, $categoryId]);
+    }
+
+    /** Add a purchase category. Returns its id. */
+    public function addCategory(string $name, ?float $annualLimit, bool $active, ?float $quotationAbove = null): int
+    {
+        $this->db->prepare('INSERT INTO purchase_categories (category_name, annual_limit, quotation_required_above, is_active) VALUES (?, ?, ?, ?)')
+                 ->execute([$name, $annualLimit, $quotationAbove, $active ? 1 : 0]);
+        return (int)$this->db->lastInsertId();
+    }
+
+    public function findCategory(int $categoryId): ?array
+    {
+        return $this->all('SELECT * FROM purchase_categories WHERE category_id = ?', [$categoryId])[0] ?? null;
     }
 
     public function categoryNameTaken(string $name, int $exceptId): bool
@@ -204,7 +218,7 @@ final class AdminModel
 
     public function workflowExists(int $workflowId): bool
     {
-        return (bool)$this->all('SELECT 1 FROM workflow_definitions WHERE workflow_id = ? LIMIT 1', [$workflowId]);
+        return (bool)$this->all('SELECT 1 FROM workflow_definitions WHERE workflow_id = ? AND is_active = 1 LIMIT 1', [$workflowId]);
     }
 
     public function findStep(int $stepId): ?array
@@ -224,6 +238,51 @@ final class AdminModel
     {
         return (int)($this->all('SELECT COUNT(*) AS n FROM workflow_steps WHERE workflow_id = ? AND is_active = 1 AND step_id <> ?',
                                 [$workflowId, $exceptStepId])[0]['n'] ?? 0);
+    }
+
+    /** Requests still moving through this workflow (being reviewed, or returned for correction). */
+    public function openRequests(int $workflowId): int
+    {
+        return (int)$this->all("SELECT COUNT(*) AS n FROM requests WHERE workflow_id = ? AND status IN ('In Review', 'Returned')", [$workflowId])[0]['n'];
+    }
+
+    /**
+     * Copy a workflow and its steps to a new active version and retire the old one.
+     * Open requests stay on the old version, so they keep the route they started with.
+     * Must run inside the caller's transaction. Returns [new workflow id, [old step id => new step id]].
+     */
+    public function newWorkflowVersion(int $workflowId): array
+    {
+        $flow = $this->all('SELECT * FROM workflow_definitions WHERE workflow_id = ? FOR UPDATE', [$workflowId])[0];
+        $this->db->prepare('UPDATE workflow_definitions SET is_active = 0 WHERE workflow_id = ?')->execute([$workflowId]);
+        $flow['is_active'] = 1;
+        foreach (['version', 'version_no'] as $column) {
+            if (isset($flow[$column]) && is_numeric($flow[$column])) {
+                $flow[$column] = (int)$flow[$column] + 1;
+            }
+        }
+        $newId = $this->copyRow('workflow_definitions', $flow);
+        $stepMap = [];
+        foreach ($this->all('SELECT * FROM workflow_steps WHERE workflow_id = ? ORDER BY step_order', [$workflowId]) as $step) {
+            $oldStepId = (int)$step['step_id'];
+            $step['workflow_id'] = $newId;
+            $stepMap[$oldStepId] = $this->copyRow('workflow_steps', $step);
+        }
+        return [$newId, $stepMap];
+    }
+
+    /** Insert a copy of a row, leaving out columns the database fills in itself. */
+    private function copyRow(string $table, array $row): int
+    {
+        foreach ($this->all("SHOW COLUMNS FROM `$table`") as $column) {
+            if (preg_match('/auto_increment|(VIRTUAL|STORED) GENERATED/i', $column['Extra']) || in_array($column['Field'], ['created_at', 'updated_at'], true)) {
+                unset($row[$column['Field']]);
+            }
+        }
+        $columns = implode(', ', array_map(fn($c) => "`$c`", array_keys($row)));
+        $this->db->prepare("INSERT INTO `$table` ($columns) VALUES (" . implode(', ', array_fill(0, count($row), '?')) . ')')
+                 ->execute(array_values($row));
+        return (int)$this->db->lastInsertId();
     }
 
     /** Add (no $stepId) or update a workflow step. Returns the step id. */

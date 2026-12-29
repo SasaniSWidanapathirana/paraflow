@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Head of Operations: add or edit an approval step of a workflow.
  * POST workflow_id, step_id (empty when adding), step_name, step_order, approver_role_id,
  * condition_field ('' or total_amount), condition_operator, condition_value, is_active.
- * New routing applies to new submissions and to the next step a request moves to.
+ * New routing applies to new submissions only. Requests already in review keep their route.
  */
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../models/AdminModel.php';
@@ -40,7 +40,7 @@ try {
     $rawValue = trim((string)($_POST['condition_value'] ?? ''));
     $active = isset($_POST['is_active']);
 
-    if (!$workflowId || !$am->workflowExists($workflowId)) $fail('Workflow not found.', 404);
+    if (!$workflowId || !$am->workflowExists($workflowId)) $fail('This workflow was changed. Reload the page and try again.', 404);
     $existing = null;
     if ($stepId !== null) {
         $existing = $am->findStep($stepId);
@@ -66,11 +66,18 @@ try {
 
     if (!$active && $am->otherActiveSteps($workflowId, (int)$stepId) === 0) $fail('A workflow needs at least one active step.');
 
+    // Open requests must keep their route: if there are any, change a new version of the workflow instead
+    db()->beginTransaction();
+    if ($am->openRequests($workflowId) > 0) {
+        [$workflowId, $stepMap] = $am->newWorkflowVersion($workflowId);
+        $stepId = $stepId !== null ? $stepMap[$stepId] : null;
+    }
     $savedId = $am->saveStep($stepId, $workflowId, [
         'step_name' => $name, 'step_order' => $order, 'approver_role_id' => $roleId,
         'condition_field' => $condition, 'condition_operator' => $operator, 'condition_value' => $value,
         'is_active' => $active ? 1 : 0,
     ]);
+    db()->commit();
 
     $what = sprintf('%s step "%s" (order %d, approver %s%s%s)', $existing ? 'Edited' : 'Added', $name, $order,
         ROLE_NAMES[$roleId], $condition ? ", only if amount $operator " . number_format((float)$value, 2) : '', $active ? '' : ', disabled');
@@ -82,6 +89,9 @@ try {
 
     json_out(['success' => true, 'message' => $existing ? 'Step saved.' : 'Step added.', 'step_id' => $savedId]);
 } catch (Throwable $e) {
+    if (db()->inTransaction()) {
+        db()->rollBack();
+    }
     error_log('Workflow step controller error: ' . $e->getMessage());
     json_out(['success' => false, 'message' => 'Unable to save the step.'], 500);
 }
