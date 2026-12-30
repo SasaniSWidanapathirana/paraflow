@@ -44,6 +44,7 @@ try {
                 : 'Another Head of Operations is already active. Only one is allowed.');
         }
         if (!$activate && ($reason = $am->reviewerStillNeeded($targetId, (int)$target['role_id']))) fail($reason);
+        if ($activate && ($ref = $am->ownRequestStuckInRole($targetId, (int)$target['role_id']))) fail("$ref is this user's own request and nobody else could review it. It must be decided or cancelled first.");
         $am->setUserActive($targetId, $activate);
         log_auth_event($user['user_id'], $activate ? 'USER_ACTIVATED' : 'USER_DEACTIVATED', sprintf('%s (%s)', $target['full_name'], $target['employee_code']));
         json_out(['success' => true, 'message' => $activate ? 'User reactivated.' : 'User deactivated.']);
@@ -86,6 +87,11 @@ try {
     if ($existing && (int)$existing['is_active'] === 1 && ((int)$existing['role_id'] !== $d['role_id'] || !$d['is_active'])
         && ($reason = $am->reviewerStillNeeded($targetId, (int)$existing['role_id']))) {
         fail($reason);
+    }
+
+    if ($existing && $d['is_active'] && ((int)$existing['role_id'] !== $d['role_id'] || (int)$existing['is_active'] !== 1)
+        && ($ref = $am->ownRequestStuckInRole($targetId, $d['role_id']))) {
+        fail("$ref is this user's own request and is waiting for that role. It must be decided or cancelled first.");
     }
 
     $am->saveUser($targetId, $d);

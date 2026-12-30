@@ -149,6 +149,22 @@ final class AdminModel
         return null;
     }
 
+    /**
+     * Reference of this user's own request that would get stuck if they became the only active
+     * person in $roleId (nobody may review their own request), or null when it is safe.
+     */
+    public function ownRequestStuckInRole(int $userId, int $roleId): ?string
+    {
+        if ($this->all('SELECT 1 FROM users WHERE role_id = ? AND is_active = 1 AND user_id <> ? LIMIT 1', [$roleId, $userId])) {
+            return null; // someone else can review it
+        }
+        return $this->all(
+            "SELECT r.reference_no FROM requests r JOIN workflow_steps ws ON ws.step_id = r.current_step_id
+             WHERE r.status = 'In Review' AND ws.approver_role_id = ? AND r.submitted_by = ? LIMIT 1",
+            [$roleId, $userId]
+        )[0]['reference_no'] ?? null;
+    }
+
     public function roles(): array
     {
         return $this->all(
@@ -272,103 +288,6 @@ final class AdminModel
         ];
     }
 
-    public function workflowExists(int $workflowId): bool
-    {
-        return (bool)$this->all('SELECT 1 FROM workflow_definitions WHERE workflow_id = ? AND is_active = 1 LIMIT 1', [$workflowId]);
-    }
-
-    public function findStep(int $stepId): ?array
-    {
-        return $this->all('SELECT * FROM workflow_steps WHERE step_id = ?', [$stepId])[0] ?? null;
-    }
-
-    /** True when another step of the same workflow already uses this order number. */
-    public function stepOrderTaken(int $workflowId, int $order, int $exceptStepId = 0): bool
-    {
-        return (bool)$this->all('SELECT 1 FROM workflow_steps WHERE workflow_id = ? AND step_order = ? AND step_id <> ? LIMIT 1',
-                                [$workflowId, $order, $exceptStepId]);
-    }
-
-    /** Active steps a workflow would keep if $exceptStepId were switched off. */
-    public function otherActiveSteps(int $workflowId, int $exceptStepId): int
-    {
-        return (int)($this->all('SELECT COUNT(*) AS n FROM workflow_steps WHERE workflow_id = ? AND is_active = 1 AND step_id <> ?',
-                                [$workflowId, $exceptStepId])[0]['n'] ?? 0);
-    }
-
-    /** True when the workflow has another active Finance step that always applies (no amount condition). */
-    public function hasOtherFinanceStep(int $workflowId, int $exceptStepId): bool
-    {
-        return (bool)$this->all(
-            'SELECT 1 FROM workflow_steps WHERE workflow_id = ? AND approver_role_id = ? AND is_active = 1 AND condition_field IS NULL AND step_id <> ? LIMIT 1',
-            [$workflowId, ROLE_FINANCE, $exceptStepId]
-        );
-    }
-
-    /** Requests still moving through this workflow (being reviewed, or returned for correction). */
-    public function openRequests(int $workflowId): int
-    {
-        return (int)$this->all("SELECT COUNT(*) AS n FROM requests WHERE workflow_id = ? AND status IN ('In Review', 'Returned')", [$workflowId])[0]['n'];
-    }
-
-    /**
-     * Copy a workflow and its steps to a new active version and retire the old one.
-     * Open requests stay on the old version, so they keep the route they started with.
-     * Must run inside the caller's transaction. Returns [new workflow id, [old step id => new step id]].
-     */
-    public function newWorkflowVersion(int $workflowId): array
-    {
-        $flow = $this->all('SELECT * FROM workflow_definitions WHERE workflow_id = ? FOR UPDATE', [$workflowId])[0];
-        $this->db->prepare('UPDATE workflow_definitions SET is_active = 0 WHERE workflow_id = ?')->execute([$workflowId]);
-        $flow['is_active'] = 1;
-        foreach (['version', 'version_no'] as $column) {
-            if (isset($flow[$column]) && is_numeric($flow[$column])) {
-                $flow[$column] = (int)$flow[$column] + 1;
-            }
-        }
-        $newId = $this->copyRow('workflow_definitions', $flow);
-        $stepMap = [];
-        foreach ($this->all('SELECT * FROM workflow_steps WHERE workflow_id = ? ORDER BY step_order', [$workflowId]) as $step) {
-            $oldStepId = (int)$step['step_id'];
-            $step['workflow_id'] = $newId;
-            $stepMap[$oldStepId] = $this->copyRow('workflow_steps', $step);
-        }
-        return [$newId, $stepMap];
-    }
-
-    /** Insert a copy of a row, leaving out columns the database fills in itself. */
-    private function copyRow(string $table, array $row): int
-    {
-        foreach ($this->all("SHOW COLUMNS FROM `$table`") as $column) {
-            if (preg_match('/auto_increment|(VIRTUAL|STORED) GENERATED/i', $column['Extra']) || in_array($column['Field'], ['created_at', 'updated_at'], true)) {
-                unset($row[$column['Field']]);
-            }
-        }
-        $columns = implode(', ', array_map(fn($c) => "`$c`", array_keys($row)));
-        $this->db->prepare("INSERT INTO `$table` ($columns) VALUES (" . implode(', ', array_fill(0, count($row), '?')) . ')')
-                 ->execute(array_values($row));
-        return (int)$this->db->lastInsertId();
-    }
-
-    /** Add (no $stepId) or update a workflow step. Returns the step id. */
-    public function saveStep(?int $stepId, int $workflowId, array $d): int
-    {
-        if ($stepId === null) {
-            $this->db->prepare(
-                'INSERT INTO workflow_steps (workflow_id, step_order, step_name, approver_role_id, condition_field, condition_operator, condition_value, is_active)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-            )->execute([$workflowId, $d['step_order'], $d['step_name'], $d['approver_role_id'], $d['condition_field'],
-                        $d['condition_operator'], $d['condition_value'], $d['is_active']]);
-            return (int)$this->db->lastInsertId();
-        }
-        $this->db->prepare(
-            'UPDATE workflow_steps SET step_order = ?, step_name = ?, approver_role_id = ?, condition_field = ?, condition_operator = ?,
-                    condition_value = ?, is_active = ? WHERE step_id = ?'
-        )->execute([$d['step_order'], $d['step_name'], $d['approver_role_id'], $d['condition_field'], $d['condition_operator'],
-                    $d['condition_value'], $d['is_active'], $stepId]);
-        return $stepId;
-    }
-
     /** Primary key column of medical_benefit_rules, read from the table itself. */
     public function benefitRuleKey(): string
     {
@@ -391,12 +310,6 @@ final class AdminModel
             "UPDATE medical_benefit_rules SET hospital_annual_limit = ?, opd_annual_limit = ?, max_claim_age_days = ?, effective_from = ?
              WHERE `$key` = ?"
         )->execute([$hospital, $opd, $maxAgeDays, $effectiveFrom, $ruleId]);
-    }
-
-    public function benefitRuleExists(int $ruleId): bool
-    {
-        $key = $this->benefitRuleKey();
-        return (bool)$this->all("SELECT 1 FROM medical_benefit_rules WHERE `$key` = ? LIMIT 1", [$ruleId]);
     }
 
     /** True when another rule version already starts on this date. */

@@ -60,6 +60,7 @@ if ($isMedical) {
     $usage = $rm->benefitUsage((int)$request['submitted_by'], $year, $subtype);
     $others = $usage['approved'] + $usage['pending'] - (in_array($request['status'], ['In Review', 'Returned'], true) ? (float)$medical['claim_amount'] : 0);
     $remaining = $annualLimit - $others;
+    $approvable = $rm->approvableBenefit((int)$request['submitted_by'], $medical); // approved claims only: what reviewers may still approve
     // Per sub type limits for the correction form; the claim being corrected does not count against itself
     $subLimits = [];
     foreach ($rm->benefitSummary((int)$request['submitted_by'], $year, $rule) as $subKey => $s) {
@@ -70,7 +71,7 @@ if ($isMedical) {
     $similar = $isOwner ? [] : $rm->similarClaims((int)$id, (int)$request['submitted_by'], $medical['treatment_date'], $medical['claim_amount']);
     $checks = [
         [$hasReceipt ? 'ok' : 'bad', $hasReceipt ? 'Bill / receipt attached' : 'No receipt attached'],
-        [(float)$medical['claim_amount'] <= $remaining ? 'ok' : 'warn', medical_subtype_label($subtype) . ' yearly benefit remaining before this claim: ' . money(max(0, $remaining)) . ' of ' . money($annualLimit)],
+        [(float)$medical['claim_amount'] <= $approvable ? 'ok' : 'warn', medical_subtype_label($subtype) . ' yearly benefit left after approved claims: ' . money($approvable) . ' of ' . money($annualLimit)],
         [$ageDays <= (int)$rule['max_claim_age_days'] ? 'ok' : 'bad', "Submitted {$ageDays} day(s) after treatment (limit {$rule['max_claim_age_days']} days)"],
     ];
 } else {
@@ -264,7 +265,12 @@ $I = [
                     <div class="field">
                         <label for="eligible">Eligible amount (LKR)</label>
                         <input class="input" id="eligible" name="eligible_amount" type="number" min="0" step="0.01"
-                               value="<?= e(number_format((float)min($medical['eligible_amount'] ?? $medical['claim_amount'], $medical['claim_amount'], max(0, $remaining)), 2, '.', '')) ?>">
+                               value="<?= e(number_format((float)min($medical['eligible_amount'] ?? $medical['claim_amount'], $medical['claim_amount'], $approvable), 2, '.', '')) ?>">
+                        <?php if ($approvable < (float)$medical['claim_amount']): ?>
+                            <div class="notice notice--warn"><?= $approvable > 0
+                                ? 'Only ' . e(money($approvable)) . ' of the ' . e(medical_subtype_label($subtype)) . ' yearly benefit is left, so you cannot approve more than that.'
+                                : 'This employee has no ' . e(medical_subtype_label($subtype)) . ' benefit left this year, so this claim cannot be approved.' ?></div>
+                        <?php endif; ?>
                         <p class="hint"><?= $medical['eligible_amount'] !== null ? 'Set by the previous reviewer. Change it only if you disagree.' : 'Pre-filled from the configured limits. Adjust if only part is eligible.' ?></p>
                     </div>
                     <?php endif; ?>

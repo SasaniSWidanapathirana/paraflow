@@ -293,6 +293,13 @@ final class RequestModel
         return ['approved' => (float)$row['approved'], 'pending' => (float)$row['pending']];
     }
 
+    /** Most that can still be approved for this claim: the yearly limit less the employee's approved claims of that type. */
+    public function approvableBenefit(int $userId, array $claim): float
+    {
+        $use = $this->benefitUsage($userId, (int)substr((string)$claim['treatment_date'], 0, 4), $claim['claim_subtype']);
+        return max(0.0, round(subtype_annual_limit($this->activeBenefitRule(), $claim['claim_subtype']) - $use['approved'], 2));
+    }
+
     /** Per sub type: yearly limit, approved, pending and remaining benefit. */
     public function benefitSummary(int $userId, int $year, ?array $rule): array
     {

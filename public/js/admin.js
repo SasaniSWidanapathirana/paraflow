@@ -100,9 +100,8 @@
     }
   });
 
-  // Workflow step and medical benefit rule: save through their controllers
-  [['stepForm', 'stepError', 'stepDrawer', 'Could not save the step.'],
-   ['ruleForm', 'ruleError', 'ruleDrawer', 'Could not save the benefit rule.']].forEach(([formId, errId, drawerId, fallback]) => {
+  // Medical benefit rule: save through controller/benefitRuleController.php
+  [['ruleForm', 'ruleError', 'ruleDrawer', 'Could not save the benefit rule.']].forEach(([formId, errId, drawerId, fallback]) => {
     const form = document.getElementById(formId);
     form?.addEventListener('submit', async e => {
       e.preventDefault();
@@ -119,12 +118,12 @@
     });
   });
 
-  // Workflow step / category / rule editors: copy data-* JSON into the matching drawer form
+  // Category / rule editors: copy data-* JSON into the matching drawer form
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-fill]');
     if (!btn) return;
     const data = JSON.parse(btn.dataset.fill);
-    ['stepError', 'ruleError', 'catError'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
+    ['ruleError', 'catError'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
     Object.entries(data).forEach(([id, value]) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -143,17 +142,4 @@
       document.getElementById('rLockedNote').hidden = !data.rLocked;
     }
   }, true);
-
-  // Workflow step editor: show condition inputs only when a condition is used
-  const cond = document.getElementById('sCondition');
-  const condFields = document.getElementById('sConditionFields');
-  const sync = () => {
-    if (!cond || !condFields) return;
-    condFields.hidden = cond.value === '';
-    const v = document.getElementById('sValue');
-    if (v) v.required = cond.value !== '';
-  };
-  cond?.addEventListener('change', sync);
-  document.addEventListener('drawer:open', sync, true);
-  document.getElementById('stepDrawer')?.addEventListener('drawer:open', sync);
 })();

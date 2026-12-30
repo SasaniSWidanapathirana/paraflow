@@ -37,10 +37,11 @@ if (!$request || !$approval) {
 }
 
 $eligible = null;
-if ($decision === 'approve' && (int)$request['request_type_id'] === TYPE_MEDICAL && ($_POST['eligible_amount'] ?? '') !== '') {
-    $eligible = filter_var($_POST['eligible_amount'], FILTER_VALIDATE_FLOAT);
+$isMedical = (int)$request['request_type_id'] === TYPE_MEDICAL;
+if ($decision === 'approve' && $isMedical) {
+    $eligible = filter_var($_POST['eligible_amount'] ?? '', FILTER_VALIDATE_FLOAT);
     $claimed = (float)($requests->medicalDetails((int)$id)['claim_amount'] ?? 0);
-    if ($eligible === false || $eligible < 0 || $eligible > $claimed) {
+    if ($eligible === false || $eligible < 0.01 || $eligible > $claimed) {
         $fail('eligible_invalid');
     }
 }
@@ -49,7 +50,7 @@ try {
     (new Workflow(db()))->decide($request, $approval, $user['user_id'], $decision, $comment, $eligible);
     redirect($back . '&msg=decided_' . $decision);
 } catch (ValidationError $e) {
-    $fail('over_budget'); // nothing was saved: the request is still waiting for this reviewer
+    $fail($isMedical ? 'over_benefit' : 'over_budget'); // nothing was saved: the request is still waiting for this reviewer
 } catch (Throwable $e) {
     error_log('Decision error: ' . $e->getMessage());
     redirect($back . '&msg=not_decidable');

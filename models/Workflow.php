@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/uploads.php'; // ValidationError
+require_once __DIR__ . '/RequestModel.php';
 
 /**
  * Common workflow engine helpers shared by medical claims and purchase requests.
@@ -233,6 +234,29 @@ final class Workflow
     }
 
     /**
+     * Medical approval: save the eligible amount, which must fit in what is left of the employee's
+     * yearly benefit after their approved claims. Returns a note for the audit log.
+     * Must run inside the caller's transaction.
+     */
+    private function approveEligibleAmount(array $request, float $eligible): string
+    {
+        // Lock the employee so two of their claims cannot both use the same balance
+        $this->db->prepare('SELECT user_id FROM users WHERE user_id = ? FOR UPDATE')->execute([$request['submitted_by']]);
+
+        $requests = new RequestModel($this->db);
+        $claim = $requests->medicalDetails((int)$request['request_id']);
+        if ($eligible > $requests->approvableBenefit((int)$request['submitted_by'], $claim)) {
+            throw new ValidationError('The eligible amount is above the remaining yearly benefit.');
+        }
+        $this->db->prepare('UPDATE medical_claims SET eligible_amount = ? WHERE request_id = ?')
+                 ->execute([$eligible, $request['request_id']]);
+
+        $before = $claim['eligible_amount'];
+        $changed = $before !== null && round((float)$before, 2) !== round($eligible, 2);
+        return ' [Eligible amount ' . money($eligible) . ($changed ? ', was ' . money($before) : '') . ']';
+    }
+
+    /**
      * Record a reviewer decision on the pending approval of a request.
      * $decision: 'approve' | 'return' | 'reject'. Caller must have checked
      * RequestModel::pendingApprovalFor and that a comment was given.
@@ -266,11 +290,11 @@ final class Workflow
 
             $notifySubmitter = null;   // [type, message]
             $newStatus = 'In Review';
+            $auditNote = '';
 
             if ($decision === 'approve') {
                 if ((int)$request['request_type_id'] === TYPE_MEDICAL && $eligible !== null) {
-                    $this->db->prepare('UPDATE medical_claims SET eligible_amount = ? WHERE request_id = ?')
-                             ->execute([$eligible, $requestId]);
+                    $auditNote = $this->approveEligibleAmount($request, $eligible);
                 }
                 // Next applicable step after the one just approved
                 $orderSt = $this->db->prepare('SELECT step_order FROM workflow_steps WHERE step_id = ?');
@@ -321,7 +345,7 @@ final class Workflow
                          ->execute([$request['submitted_by'], $requestId, $notifySubmitter[0], $notifySubmitter[1]]);
             }
 
-            $this->audit($requestId, $userId, strtoupper($approvalStatus), $oldStatus, $newStatus, $comment);
+            $this->audit($requestId, $userId, strtoupper($approvalStatus), $oldStatus, $newStatus, $comment . $auditNote);
             $this->db->commit();
             return $newStatus;
         } catch (Throwable $e) {

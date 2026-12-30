@@ -31,7 +31,7 @@ if ($user['role_id'] === ROLE_HEAD) {
     if ($purchaseIds) {
         $in = implode(',', array_fill(0, count($purchaseIds), '?'));
         $st = db()->prepare("SELECT category_id, COUNT(*) AS n FROM purchase_requests WHERE request_id IN ($in) GROUP BY category_id");
-        $st->execute($purchaseIds);
+        $st->execute(array_values($purchaseIds));
         foreach ($st->fetchAll() as $row) {
             if (isset($slices[(int)$row['category_id']])) {
                 $slices[(int)$row['category_id']]['n'] = (int)$row['n'];
@@ -47,7 +47,7 @@ if ($user['role_id'] === ROLE_HEAD) {
     if ($medicalIds) {
         $in = implode(',', array_fill(0, count($medicalIds), '?'));
         $st = db()->prepare("SELECT claim_subtype, COUNT(*) AS n FROM medical_claims WHERE request_id IN ($in) GROUP BY claim_subtype");
-        $st->execute($medicalIds);
+        $st->execute(array_values($medicalIds));
         foreach ($st->fetchAll() as $row) {
             if (isset($slices[$row['claim_subtype']])) {
                 $slices[$row['claim_subtype']]['n'] = (int)$row['n'];
