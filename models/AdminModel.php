@@ -155,10 +155,19 @@ final class AdminModel
         return $flows;
     }
 
+    /**
+     * The yearly budget is fixed: once it is set and the category has a request this year,
+     * it cannot be changed until the next year. (1 = locked, 0 = can be changed)
+     */
+    private const BUDGET_LOCKED =
+        '(pc.annual_limit IS NOT NULL AND EXISTS (
+             SELECT 1 FROM purchase_requests p JOIN requests r ON r.request_id = p.request_id
+             WHERE p.category_id = pc.category_id AND YEAR(r.created_at) = YEAR(CURDATE()))) AS budget_locked';
+
     public function categories(): array
     {
         return $this->all(
-            'SELECT pc.*, (SELECT COUNT(*) FROM purchase_requests pr WHERE pr.category_id = pc.category_id) AS request_count
+            'SELECT pc.*, ' . self::BUDGET_LOCKED . ', (SELECT COUNT(*) FROM purchase_requests pr WHERE pr.category_id = pc.category_id) AS request_count
              FROM purchase_categories pc ORDER BY pc.category_id'
         );
     }
@@ -180,7 +189,7 @@ final class AdminModel
 
     public function findCategory(int $categoryId): ?array
     {
-        return $this->all('SELECT * FROM purchase_categories WHERE category_id = ?', [$categoryId])[0] ?? null;
+        return $this->all('SELECT pc.*, ' . self::BUDGET_LOCKED . ' FROM purchase_categories pc WHERE pc.category_id = ?', [$categoryId])[0] ?? null;
     }
 
     public function categoryNameTaken(string $name, int $exceptId): bool

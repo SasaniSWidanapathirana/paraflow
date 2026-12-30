@@ -132,6 +132,11 @@
       else if (el.tagName === 'H2') el.textContent = value;
       else el.value = value ?? '';
     });
+    // Purchase category: the yearly budget is read-only once it is fixed for the year
+    if ('cLocked' in data) {
+      document.getElementById('cAnnual').readOnly = !!data.cLocked;
+      document.getElementById('cLockedNote').hidden = !data.cLocked;
+    }
   }, true);
 
   // Workflow step editor: show condition inputs only when a condition is used

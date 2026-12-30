@@ -198,6 +198,40 @@ final class Workflow
     }
 
     /**
+     * Yearly budget of a purchase request's category. Only approved requests use up the budget.
+     * Returns null when the category has no yearly limit.
+     * $lock = true (final approval, inside a transaction) makes other approvals in the same
+     * category wait, so two requests cannot both spend the same money.
+     */
+    public function categoryBudget(array $request, bool $lock = false): ?array
+    {
+        $forUpdate = $lock ? ' FOR UPDATE' : '';
+        $year = (int)substr((string)$request['created_at'], 0, 4);
+
+        $st = $this->db->prepare('SELECT category_id FROM purchase_requests WHERE request_id = ?');
+        $st->execute([$request['request_id']]);
+        $categoryId = (int)$st->fetchColumn();
+
+        $st = $this->db->prepare('SELECT category_name, annual_limit FROM purchase_categories WHERE category_id = ?' . $forUpdate);
+        $st->execute([$categoryId]);
+        $category = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$category || $category['annual_limit'] === null) {
+            return null;
+        }
+
+        $st = $this->db->prepare(
+            "SELECT COALESCE(SUM(r.total_amount), 0)
+             FROM requests r JOIN purchase_requests pr ON pr.request_id = r.request_id
+             WHERE pr.category_id = ? AND YEAR(r.created_at) = ? AND r.status = 'Approved'" . $forUpdate
+        );
+        $st->execute([$categoryId, $year]);
+        $limit = (float)$category['annual_limit'];
+        $approved = (float)$st->fetchColumn();
+        return ['category' => $category['category_name'], 'year' => $year, 'limit' => $limit,
+                'approved' => $approved, 'remaining' => max(0.0, round($limit - $approved, 2))];
+    }
+
+    /**
      * Record a reviewer decision on the pending approval of a request.
      * $decision: 'approve' | 'return' | 'reject'. Caller must have checked
      * RequestModel::pendingApprovalFor and that a comment was given.
@@ -255,6 +289,13 @@ final class Workflow
                         $notify->execute([$approverId, $requestId, sprintf('%s %s awaiting %s', $label, $reference, $next['step_name'])]);
                     }
                 } else {
+                    // Final approval of a purchase: it must fit in what is left of the yearly budget
+                    if ((int)$request['request_type_id'] === TYPE_PURCHASE) {
+                        $budget = $this->categoryBudget($request, true);
+                        if ($budget && (float)$request['total_amount'] > $budget['remaining']) {
+                            throw new ValidationError('Not enough budget left for this purchase request.');
+                        }
+                    }
                     $newStatus = 'Approved';
                     $this->db->prepare("UPDATE requests SET status = 'Approved', current_step_id = NULL, completed_at = NOW() WHERE request_id = ?")
                              ->execute([$requestId]);

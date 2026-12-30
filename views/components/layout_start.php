@@ -18,6 +18,7 @@ $flashMessages = [
     'comment_required'=> ['err', 'Please enter a comment (up to 1000 characters) before deciding.'],
     'eligible_invalid'=> ['err', 'The eligible amount must be between 0 and the claimed amount.'],
     'decision_invalid'=> ['err', 'Choose Approve, Return or Reject.'],
+    'over_budget'     => ['err', 'Not approved: there is not enough yearly budget left in this category. Return the request so the amount can be lowered, or reject it.'],
     'not_decidable'   => ['err', 'This request is not waiting for your decision any more.'],
 ];
 $flash = $flashMessages[$_GET['msg'] ?? ''] ?? null;

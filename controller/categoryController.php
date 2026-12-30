@@ -45,6 +45,10 @@ try {
         if (!is_numeric($rawLimit) || (float)$rawLimit < 0 || (float)$rawLimit > 9999999999.99) fail('Annual limit must be a number of 0 or more.');
         $limit = round((float)$rawLimit, 2);
     }
+    // Checked here as well as on the form, because a form can be edited in the browser
+    if ($before && (int)$before['budget_locked'] === 1 && $limit !== round((float)$before['annual_limit'], 2)) {
+        fail('The ' . date('Y') . ' budget for this category is fixed and cannot be changed. You can set a new one next year.');
+    }
 
     $quote = null;
     if ($rawQuote !== '') {

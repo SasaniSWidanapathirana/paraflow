@@ -48,6 +48,8 @@ foreach ($approvals as $a) {
     if ($a['status'] === 'Returned') $lastReturn = $a;
 }
 
+$budget = null; // yearly budget panel (purchase requests, reviewers only)
+
 // Eligibility / rule checks shown to reviewers (and the owner)
 $checks = [];
 if ($isMedical) {
@@ -73,6 +75,8 @@ if ($isMedical) {
 } else {
     $financeStep = array_filter($route, fn($s) => (int)$s['approver_role_id'] === ROLE_FINANCE);
     $checks[] = ['ok', $financeStep ? 'Finance approval required after Head of Operations' : 'No Finance step on this request — Head of Operations decision is final'];
+    // Budget is for reviewers only; employees do not see it
+    $budget = !$isOwner && $request['status'] === 'In Review' ? $workflow->categoryBudget($request) : null;
     $checks[] = ['ok', 'Needed by ' . fmt_date($purchase['needed_by_date'])];
 }
 
@@ -101,7 +105,7 @@ $currentPage = $isOwner ? ($isMedical ? 'medical' : 'purchase') : ($user['role_i
 $breadcrumb = [$isOwner ? 'My Requests' : ($user['role_id'] === ROLE_ADMIN ? 'All Requests' : 'Approval Queue'), $request['reference_no']];
 require __DIR__ . '/../components/layout_start.php';
 ?>
-<link rel="stylesheet" href="/paraflow/public/css/requestDetail.css">
+<link rel="stylesheet" href="/paraflow/public/css/requestDetail.css?v=<?= filemtime(__DIR__ . '/../../public/css/requestDetail.css') ?>">
 <?php
 // small line icons used on this page
 $ic = fn(string $d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' . $d . '</svg>';
@@ -157,6 +161,24 @@ $I = [
         <?php if ($request['current_step_name']): ?><p class="rq-progress__now">Now with <b><?= e($request['current_approver_role']) ?></b></p><?php endif; ?>
         <?php require __DIR__ . '/../components/stepper.php'; ?>
     </div>
+
+    <?php if ($budget): $afterApproval = round($budget['remaining'] - (float)$request['total_amount'], 2); ?>
+        <div class="rq-budget <?= $afterApproval < 0 ? 'rq-budget--over' : 'rq-budget--ok' ?>">
+            <div class="rq-budget__head">
+                <h2><?= e($budget['category']) ?> budget <?= (int)$budget['year'] ?></h2>
+                <strong><?= $afterApproval < 0 ? 'Over budget by ' . e(money(-$afterApproval)) : 'Within budget' ?></strong>
+            </div>
+            <dl>
+                <div><dt>Yearly budget</dt><dd><?= e(money($budget['limit'])) ?></dd></div>
+                <div><dt>Already approved</dt><dd><?= e(money($budget['approved'])) ?></dd></div>
+                <div><dt>Remaining</dt><dd><?= e(money($budget['remaining'])) ?></dd></div>
+                <div><dt>This request</dt><dd><?= e(money($request['total_amount'])) ?></dd></div>
+            </dl>
+            <p><?= $afterApproval < 0
+                ? 'This request cannot get final approval. Return it so the amount can be lowered, or reject it.'
+                : 'If approved, ' . e(money($afterApproval)) . ' will be left for this year.' ?></p>
+        </div>
+    <?php endif; ?>
 
     <div class="rq-cols">
         <div class="rq-left">

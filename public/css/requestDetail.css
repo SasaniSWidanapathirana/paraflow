@@ -24,6 +24,20 @@
 .rq-progress .step b{font-size:14px}
 .rq-progress .step small{font-size:13px}
 
+/* yearly budget (purchase requests, reviewers only) */
+.rq-budget{border:2px solid;border-radius:18px;padding:20px 24px;margin-bottom:34px;color:#0e0e3a}
+.rq-budget--ok{background:#effaf3;border-color:#1f8a4c}
+.rq-budget--over{background:#fdf0f0;border-color:#c62828}
+.rq-budget__head{display:flex;justify-content:space-between;align-items:center;gap:8px 20px;flex-wrap:wrap}
+.rq-budget__head h2{font-size:18px;font-weight:700}
+.rq-budget__head strong{color:#fff;font-size:15px;font-weight:600;padding:7px 16px;border-radius:10px}
+.rq-budget--ok strong{background:#1a7a42}
+.rq-budget--over strong{background:#c62828}
+.rq-budget dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:18px 0 14px}
+.rq-budget dt{font-size:13px;color:#4b4f66}
+.rq-budget dd{margin:2px 0 0;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.rq-budget p{font-size:14px;margin:0}
+
 .rq-cols{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:56px;align-items:start}
 .rq-left,.rq-right{min-width:0}
 
@@ -77,6 +91,7 @@
 
 @media(max-width:1280px){.rq-cols{grid-template-columns:1fr;gap:36px}}
 @media(max-width:800px){
+  .rq-budget dl{grid-template-columns:1fr 1fr}
   .rq-hero{padding:22px;border-radius:22px}.rq-hero h1{font-size:26px}
   .rq-hero__amount{padding:18px 0 0;border-left:0;border-top:1px solid #dcdcf0;width:100%}
   .rq-hero__amount strong{font-size:26px}

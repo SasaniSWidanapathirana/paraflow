@@ -48,6 +48,8 @@ if ($decision === 'approve' && (int)$request['request_type_id'] === TYPE_MEDICAL
 try {
     (new Workflow(db()))->decide($request, $approval, $user['user_id'], $decision, $comment, $eligible);
     redirect($back . '&msg=decided_' . $decision);
+} catch (ValidationError $e) {
+    $fail('over_budget'); // nothing was saved: the request is still waiting for this reviewer
 } catch (Throwable $e) {
     error_log('Decision error: ' . $e->getMessage());
     redirect($back . '&msg=not_decidable');
