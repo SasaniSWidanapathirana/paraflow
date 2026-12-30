@@ -55,10 +55,11 @@ final class Workflow
         };
     }
 
-    /** Steps that apply to a request of this amount. */
+    /** Steps that apply to a request. Finance checks every request, whatever the amount. */
     public function routeFor(int $workflowId, float $amount): array
     {
-        return array_values(array_filter($this->steps($workflowId), fn($s) => self::conditionMet($s, $amount)));
+        return array_values(array_filter($this->steps($workflowId), fn($s) =>
+            (int)$s['approver_role_id'] === ROLE_FINANCE || self::conditionMet($s, $amount)));
     }
 
     /**
@@ -84,7 +85,7 @@ final class Workflow
                 'Returned' => ['returned', 'Returned'],
                 'Rejected' => ['rejected', 'Rejected'],
                 'Skipped'  => ['skipped', 'Not needed'],
-                default    => $finished ? ['skipped', 'Not reached'] : ['upcoming', 'Waiting'],
+                default    => $finished ? ['skipped', $request['status'] === 'Approved' ? 'Not needed' : 'Not reached'] : ['upcoming', 'Waiting'],
             };
             $steps[] = ['label' => $step['step_name'], 'state' => $state, 'note' => $note];
         }
