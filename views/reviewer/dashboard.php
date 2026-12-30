@@ -69,7 +69,7 @@ $donutBg = $waitingTotal ? 'conic-gradient(' . implode(', ', $stops) . ')' : 'va
 $intro = match ($user['role_id']) {
     ROLE_HR      => 'Check medical claims for completeness, eligibility and benefit limits, then forward them to Finance or return them for correction.',
     ROLE_HEAD    => 'Review the purpose and necessity of purchase requests from every department.',
-    ROLE_FINANCE => 'Review medical reimbursement amounts and purchase requests that are above the configured finance threshold.',
+    ROLE_FINANCE => 'Review medical reimbursement amounts and purchase requests approved by the Head of Operations.',
 };
 
 $pageTitle = 'Dashboard';

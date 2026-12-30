@@ -72,7 +72,7 @@ if ($isMedical) {
     ];
 } else {
     $financeStep = array_filter($route, fn($s) => (int)$s['approver_role_id'] === ROLE_FINANCE);
-    $checks[] = ['ok', $financeStep ? 'Above the finance threshold — Finance approval required after Head of Operations' : 'Below the finance threshold — Head of Operations decision is final'];
+    $checks[] = ['ok', $financeStep ? 'Finance approval required after Head of Operations' : 'No Finance step on this request — Head of Operations decision is final'];
     $checks[] = ['ok', 'Needed by ' . fmt_date($purchase['needed_by_date'])];
 }
 
