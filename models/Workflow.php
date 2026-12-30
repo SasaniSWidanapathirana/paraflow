@@ -179,7 +179,7 @@ final class Workflow
         try {
             $st = $this->db->prepare(
                 "UPDATE requests SET status = 'Cancelled', current_step_id = NULL, completed_at = NOW()
-                 WHERE request_id = ? AND submitted_by = ? AND status = 'In Review'"
+                 WHERE request_id = ? AND submitted_by = ? AND status IN ('In Review', 'Returned')"
             );
             $st->execute([$request['request_id'], $userId]);
             if ($st->rowCount() !== 1) {
@@ -198,7 +198,8 @@ final class Workflow
     }
 
     /**
-     * Yearly budget of a purchase request's category. Only approved requests use up the budget.
+     * This year's budget of a purchase request's category. Only approved requests use up the budget,
+     * in the year they were approved (that is when the money is committed).
      * Returns null when the category has no yearly limit.
      * $lock = true (final approval, inside a transaction) makes other approvals in the same
      * category wait, so two requests cannot both spend the same money.
@@ -206,7 +207,7 @@ final class Workflow
     public function categoryBudget(array $request, bool $lock = false): ?array
     {
         $forUpdate = $lock ? ' FOR UPDATE' : '';
-        $year = (int)substr((string)$request['created_at'], 0, 4);
+        $year = (int)date('Y');
 
         $st = $this->db->prepare('SELECT category_id FROM purchase_requests WHERE request_id = ?');
         $st->execute([$request['request_id']]);
@@ -222,7 +223,7 @@ final class Workflow
         $st = $this->db->prepare(
             "SELECT COALESCE(SUM(r.total_amount), 0)
              FROM requests r JOIN purchase_requests pr ON pr.request_id = r.request_id
-             WHERE pr.category_id = ? AND YEAR(r.created_at) = ? AND r.status = 'Approved'" . $forUpdate
+             WHERE pr.category_id = ? AND r.status = 'Approved' AND YEAR(COALESCE(r.completed_at, r.created_at)) = ?" . $forUpdate
         );
         $st->execute([$categoryId, $year]);
         $limit = (float)$category['annual_limit'];

@@ -34,7 +34,8 @@ $money = static function (string $field, string $label) use ($fail): float {
 try {
     $am = new AdminModel(db());
     $ruleId = (int)($_POST['rule_id'] ?? 0);
-    if (!$ruleId || !$am->benefitRuleExists($ruleId)) $fail('Benefit rule not found.', 404);
+    $before = $ruleId ? $am->findBenefitRule($ruleId) : null;
+    if (!$before) $fail('Benefit rule not found.', 404);
 
     $hospital = $money('hospital_annual_limit', 'Hospital charges limit');
     $opd = $money('opd_annual_limit', 'OPD limit');
@@ -44,6 +45,12 @@ try {
     $date = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
     if (!$date || $date->format('Y-m-d') !== $from) $fail('Enter a valid effective-from date.');
     if ($am->ruleDateTaken($from, $ruleId)) $fail('Another rule version already starts on that date.');
+
+    // Limits are fixed once employees have claimed against them this year
+    if ((int)$before['limits_locked'] === 1
+        && ($hospital !== round(subtype_annual_limit($before, 'Hospital'), 2) || $opd !== round(subtype_annual_limit($before, 'OPD'), 2) || $from !== $before['effective_from'])) {
+        $fail('The ' . date('Y') . ' medical limits are fixed and cannot be changed. You can set new ones next year.');
+    }
 
     $am->saveBenefitRule($ruleId, $hospital, $opd, $age, $from);
     try {

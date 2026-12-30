@@ -30,7 +30,7 @@ require __DIR__ . '/../components/layout_start.php';
 .st-row>.panel{display:flex;flex-direction:column;min-width:0;min-height:0;margin:0;overflow:hidden}
 .st-row .dt-wrap{flex:1 1 0;min-height:0;overflow:auto}
 .st-row .dt th{white-space:normal;line-height:1.35}
-#cAnnual[readonly]{background:#dfe1ea;color:#4b4f66;cursor:not-allowed}
+#cAnnual[readonly],#rHospital[readonly],#rOpd[readonly],#rFrom[readonly]{background:#dfe1ea;color:#4b4f66;cursor:not-allowed}
 @media(max-width:1200px){.st-row{grid-template-columns:1fr;height:auto}.st-row .dt-wrap{max-height:360px}}
 </style>
 <div class="st-row">
@@ -68,12 +68,12 @@ require __DIR__ . '/../components/layout_start.php';
             <tbody>
             <?php foreach ($rules as $r): ?>
                 <tr>
-                    <td><?= e(fmt_date($r['effective_from'])) ?></td>
+                    <td><?= e(fmt_date($r['effective_from'])) ?><?= (int)$r['limits_locked'] ? '<br><small class="muted">Fixed for ' . date('Y') . '</small>' : '' ?></td>
                     <td class="num"><?= e(money(subtype_annual_limit($r, 'Hospital'))) ?></td>
                     <td class="num"><?= e(money(subtype_annual_limit($r, 'OPD'))) ?></td>
                     <td class="num"><?= (int)$r['max_claim_age_days'] ?> days</td>
                     <td><button type="button" class="btn btn--outline btn--sm" data-drawer-open="ruleDrawer"
-                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from'], 'rId' => (int)$r[$ruleKey]])) ?>'>Edit</button></td>
+                            data-fill='<?= e(json_encode(['ruleDrawerTitle' => 'Edit rule from ' . fmt_date($r['effective_from']), 'rHospital' => subtype_annual_limit($r, 'Hospital'), 'rOpd' => subtype_annual_limit($r, 'OPD'), 'rAge' => (int)$r['max_claim_age_days'], 'rFrom' => $r['effective_from'], 'rId' => (int)$r[$ruleKey], 'rLocked' => (int)$r['limits_locked']])) ?>'>Edit</button></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -170,7 +170,8 @@ require __DIR__ . '/../components/layout_start.php';
         <div class="mc-drawer__field"><label for="rOpd">OPD: annual limit per employee (LKR)</label><input class="mc-drawer__input" id="rOpd" name="opd_annual_limit" type="number" min="0" step="0.01" required></div>
         <div class="mc-drawer__field"><label for="rAge">Claims must be submitted within (days)</label><input class="mc-drawer__input" id="rAge" name="max_claim_age_days" type="number" min="1" max="365" required></div>
         <div class="mc-drawer__field"><label for="rFrom">Effective from</label><input class="mc-drawer__input" id="rFrom" name="effective_from" type="date" required>
-            <p class="mc-drawer__hint">A new version replaces the previous rule from this date; earlier claims keep the rule they were checked against.</p></div>
+            <p class="mc-drawer__hint">A new version replaces the previous rule from this date; earlier claims keep the rule they were checked against.</p>
+            <p class="mc-drawer__hint" id="rLockedNote" hidden><b>Fixed for <?= date('Y') ?>.</b> Employees have already claimed this year, so the limits and start date cannot be changed until next year.</p></div>
         <p class="mc-drawer__error" id="ruleError" role="alert"></p>
     </form>
     <div class="mc-drawer__footer"><button class="mc-drawer__submit" type="submit" form="ruleForm">Save rule</button><button class="mc-drawer__cancel" type="button" data-drawer-close>Cancel</button></div>

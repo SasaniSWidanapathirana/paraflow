@@ -89,11 +89,6 @@ unset($_SESSION['login_error'], $_SESSION['old_email']);
             <input class="input" id="password" name="password" type="password" placeholder="Password" autocomplete="current-password" required>
           </div>
  
-          <label class="remember">
-            <input type="checkbox" id="remember">
-            Remember me
-          </label>
- 
           <button class="btn" type="submit" name="login" value="1">Get Started</button>
  
           <p class="help"> <a href="forgotpassword.php">Forgot your password?</a></p>

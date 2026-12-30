@@ -109,7 +109,7 @@ require __DIR__ . '/../components/layout_start.php';
                 </select>
                 <input class="mc-drawer__input" id="sValue" name="condition_value" type="number" min="0" step="0.01" placeholder="Amount in LKR" aria-label="Threshold amount">
             </div>
-            <p class="mc-drawer__hint">Example: Finance approval only when the purchase total is above LKR 100,000.</p>
+            <p class="mc-drawer__hint">Use a condition only for extra steps. One Finance Officer step must stay active and always apply.</p>
         </div>
         <div class="mc-drawer__field"><label><input type="checkbox" id="sActive" name="is_active" value="1"> Step active</label></div>
         <p class="mc-drawer__error" id="stepError" role="alert"></p>

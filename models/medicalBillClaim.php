@@ -64,7 +64,7 @@ final class MedicalBillClaim
     }
 
     /** Create the claim and route it. Returns id and reference number. */
-    public function create(int $userId, array $d, array $receipt): array
+    public function create(int $userId, array $d, array $receipt, ?array $rule): array
     {
         $workflow = new Workflow($this->db);
         $workflowId = $workflow->activeWorkflowId(TYPE_MEDICAL);
@@ -72,6 +72,9 @@ final class MedicalBillClaim
         store_upload($receipt);
         $this->db->beginTransaction();
         try {
+            // Lock the employee's row so two claims sent together cannot both use the same balance
+            $this->db->prepare('SELECT user_id FROM users WHERE user_id = ? FOR UPDATE')->execute([$userId]);
+            $this->checkBenefit($userId, $d, $rule);
             $this->db->prepare(
                 "INSERT INTO requests (reference_no, request_type_id, workflow_id, submitted_by, title, total_amount, status)
                  VALUES (?, ?, ?, ?, ?, ?, 'In Review')"
@@ -99,7 +102,7 @@ final class MedicalBillClaim
     }
 
     /** Employee corrects a Returned claim and sends it back through approval (new cycle). */
-    public function resubmit(int $userId, array $request, array $d, ?array $receipt, string $note): int
+    public function resubmit(int $userId, array $request, array $d, ?array $receipt, string $note, ?array $rule, float $ownAmount): int
     {
         $id = (int)$request['request_id'];
         if ($receipt) {
@@ -107,11 +110,14 @@ final class MedicalBillClaim
         }
         $this->db->beginTransaction();
         try {
+            // Lock the employee's row so two claims sent together cannot both use the same balance
+            $this->db->prepare('SELECT user_id FROM users WHERE user_id = ? FOR UPDATE')->execute([$userId]);
             $lock = $this->db->prepare('SELECT status FROM requests WHERE request_id = ? AND submitted_by = ? FOR UPDATE');
             $lock->execute([$id, $userId]);
             if ($lock->fetchColumn() !== 'Returned') {
                 throw new ValidationError('This claim is no longer waiting for your correction.');
             }
+            $this->checkBenefit($userId, $d, $rule, $ownAmount);
             $this->db->prepare('UPDATE requests SET title = ?, total_amount = ? WHERE request_id = ?')
                      ->execute([$d['title'], $d['amount'], $id]);
             $this->db->prepare('UPDATE medical_claims SET claim_subtype = ?, treatment_date = ?, claim_amount = ?, description = ?, eligible_amount = NULL WHERE request_id = ?')

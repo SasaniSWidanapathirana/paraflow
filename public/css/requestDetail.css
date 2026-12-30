@@ -7,7 +7,7 @@
 .rq-by{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:13px;color:#5d6177}
 .rq-by b{color:#0e0e3a;font-weight:600}
 .rq-hero__amount{display:flex;align-items:center;gap:20px;padding-left:36px;border-left:1px solid #dcdcf0}
-.rq-hero__icon{width:68px;height:68px;border-radius:50%;background:#e4e0fa;color:#7a5cf0;display:grid;place-items:center;flex-shrink:0}
+.rq-hero__amount .rq-hero__icon{width:68px;height:68px;border-radius:50%;background:#e4e0fa;color:#7a5cf0;display:grid;place-items:center;flex-shrink:0}
 .rq-hero__icon svg{width:34px;height:34px}
 .rq-hero__amount span{display:block;font-size:13px;color:#6b6f85}
 .rq-hero__amount strong{display:block;font-size:34px;line-height:1.2;font-weight:700;color:#0e0e3a;font-variant-numeric:tabular-nums}

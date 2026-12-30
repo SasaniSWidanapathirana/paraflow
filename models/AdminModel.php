@@ -121,6 +121,34 @@ final class AdminModel
         return ($roleId === ROLE_HEAD ? $this->headOfOperations() : $this->administrator()) === null;
     }
 
+    /**
+     * Why this user cannot stop being an HR or Finance Officer (deactivated or given another role),
+     * or null when it is safe. Requests must never wait at a step that nobody can review.
+     */
+    public function reviewerStillNeeded(int $userId, int $roleId): ?string
+    {
+        if (!in_array($roleId, [ROLE_HR, ROLE_FINANCE], true)) {
+            return null;
+        }
+        $role = ROLE_NAMES[$roleId];
+        $others = $this->all('SELECT user_id, full_name FROM users WHERE role_id = ? AND is_active = 1 AND user_id <> ?', [$roleId, $userId]);
+        if (!$others) {
+            return "This is the only active $role. Add another $role first, or requests would have nobody to review them.";
+        }
+        if (count($others) === 1) {
+            // The one who is left cannot review their own request
+            $waiting = $this->all(
+                "SELECT r.reference_no FROM requests r JOIN workflow_steps ws ON ws.step_id = r.current_step_id
+                 WHERE r.status = 'In Review' AND ws.approver_role_id = ? AND r.submitted_by = ? LIMIT 1",
+                [$roleId, $others[0]['user_id']]
+            );
+            if ($waiting) {
+                return "{$waiting[0]['reference_no']} was submitted by {$others[0]['full_name']} and is waiting for another $role. Decide that request first.";
+            }
+        }
+        return null;
+    }
+
     public function roles(): array
     {
         return $this->all(
@@ -156,13 +184,15 @@ final class AdminModel
     }
 
     /**
-     * The yearly budget is fixed: once it is set and the category has a request this year,
-     * it cannot be changed until the next year. (1 = locked, 0 = can be changed)
+     * The yearly budget is fixed: once it is set and the category has a request (submitted or
+     * approved) this year, it cannot be changed until the next year. (1 = locked, 0 = can be changed)
      */
     private const BUDGET_LOCKED =
         '(pc.annual_limit IS NOT NULL AND EXISTS (
              SELECT 1 FROM purchase_requests p JOIN requests r ON r.request_id = p.request_id
-             WHERE p.category_id = pc.category_id AND YEAR(r.created_at) = YEAR(CURDATE()))) AS budget_locked';
+             WHERE p.category_id = pc.category_id
+               AND (YEAR(r.created_at) = YEAR(CURDATE())
+                    OR (r.status = \'Approved\' AND YEAR(COALESCE(r.completed_at, r.created_at)) = YEAR(CURDATE()))))) AS budget_locked';
 
     public function categories(): array
     {
@@ -202,9 +232,26 @@ final class AdminModel
         return (bool)$this->all('SELECT 1 FROM purchase_categories WHERE category_id = ? LIMIT 1', [$categoryId]);
     }
 
+    /** Benefit rules, newest first. limits_locked = 1 when the rule is in use and has claims this year. */
     public function benefitRules(): array
     {
-        return $this->all('SELECT * FROM medical_benefit_rules ORDER BY effective_from DESC');
+        return $this->all(
+            'SELECT br.*, (br.effective_from <= CURDATE() AND EXISTS (
+                 SELECT 1 FROM medical_claims mc JOIN requests r ON r.request_id = mc.request_id
+                 WHERE YEAR(r.created_at) = YEAR(CURDATE()))) AS limits_locked
+             FROM medical_benefit_rules br ORDER BY br.effective_from DESC'
+        );
+    }
+
+    public function findBenefitRule(int $ruleId): ?array
+    {
+        $key = $this->benefitRuleKey();
+        foreach ($this->benefitRules() as $rule) {
+            if ((int)$rule[$key] === $ruleId) {
+                return $rule;
+            }
+        }
+        return null;
     }
 
     public function requestTypes(): array
@@ -247,6 +294,15 @@ final class AdminModel
     {
         return (int)($this->all('SELECT COUNT(*) AS n FROM workflow_steps WHERE workflow_id = ? AND is_active = 1 AND step_id <> ?',
                                 [$workflowId, $exceptStepId])[0]['n'] ?? 0);
+    }
+
+    /** True when the workflow has another active Finance step that always applies (no amount condition). */
+    public function hasOtherFinanceStep(int $workflowId, int $exceptStepId): bool
+    {
+        return (bool)$this->all(
+            'SELECT 1 FROM workflow_steps WHERE workflow_id = ? AND approver_role_id = ? AND is_active = 1 AND condition_field IS NULL AND step_id <> ? LIMIT 1',
+            [$workflowId, ROLE_FINANCE, $exceptStepId]
+        );
     }
 
     /** Requests still moving through this workflow (being reviewed, or returned for correction). */

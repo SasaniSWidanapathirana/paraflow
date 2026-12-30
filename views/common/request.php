@@ -67,6 +67,7 @@ if ($isMedical) {
     }
     $ageDays = (int)floor((strtotime(substr($request['created_at'], 0, 10)) - strtotime($medical['treatment_date'])) / 86400);
     $hasReceipt = (bool)array_filter($files, fn($f) => $f['attachment_type'] === 'Medical Receipt');
+    $similar = $isOwner ? [] : $rm->similarClaims((int)$id, (int)$request['submitted_by'], $medical['treatment_date'], $medical['claim_amount']);
     $checks = [
         [$hasReceipt ? 'ok' : 'bad', $hasReceipt ? 'Bill / receipt attached' : 'No receipt attached'],
         [(float)$medical['claim_amount'] <= $remaining ? 'ok' : 'warn', medical_subtype_label($subtype) . ' yearly benefit remaining before this claim: ' . money(max(0, $remaining)) . ' of ' . money($annualLimit)],
@@ -132,6 +133,10 @@ $I = [
     <div class="notice notice--<?= $request['status'] === 'Approved' ? 'ok' : 'err' ?>"><b>Decision reason:</b> <?= e($request['final_reason']) ?></div>
 <?php endif; ?>
 
+<?php if (!empty($similar) && $request['status'] === 'In Review'): ?>
+    <div class="notice notice--warn"><b>Possible duplicate:</b> <?= e(implode(', ', $similar)) ?> <?= count($similar) === 1 ? 'has' : 'have' ?> the same employee, treatment date and amount. Compare the receipts before you decide.</div>
+<?php endif; ?>
+
 <section class="rq-hero">
     <div class="rq-hero__main">
         <div class="rq-ref">
@@ -175,7 +180,7 @@ $I = [
                 <div><dt>This request</dt><dd><?= e(money($request['total_amount'])) ?></dd></div>
             </dl>
             <p><?= $afterApproval < 0
-                ? 'This request cannot get final approval. Return it so the amount can be lowered, or reject it.'
+                ? ($user['role_id'] === ROLE_HEAD ? 'For information: this request is over the remaining budget. Finance makes the final budget check.' : 'This request cannot get final approval. Return it so the amount can be lowered, or reject it.')
                 : 'If approved, ' . e(money($afterApproval)) . ' will be left for this year.' ?></p>
         </div>
     <?php endif; ?>
@@ -281,7 +286,7 @@ $I = [
             <?php endif; ?>
 
             <?php if ($canCancel): ?>
-                <div class="rq-note"><?= $I['info'] ?><span>No reviewer has decided yet, so you can withdraw this request.</span></div>
+                <div class="rq-note"><?= $I['info'] ?><span>You can withdraw this request until the final decision is made.</span></div>
                 <form method="POST" action="<?= e(url('controller/cancel_request.php')) ?>" data-confirm="Cancel <?= e($request['reference_no']) ?>? Its history stays in the audit log.">
                     <input type="hidden" name="request_id" value="<?= (int)$id ?>">
                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">

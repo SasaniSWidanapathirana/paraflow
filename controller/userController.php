@@ -43,6 +43,7 @@ try {
                 ? 'Another Administrator is already active. Only one is allowed.'
                 : 'Another Head of Operations is already active. Only one is allowed.');
         }
+        if (!$activate && ($reason = $am->reviewerStillNeeded($targetId, (int)$target['role_id']))) fail($reason);
         $am->setUserActive($targetId, $activate);
         log_auth_event($user['user_id'], $activate ? 'USER_ACTIVATED' : 'USER_DEACTIVATED', sprintf('%s (%s)', $target['full_name'], $target['employee_code']));
         json_out(['success' => true, 'message' => $activate ? 'User reactivated.' : 'User deactivated.']);
@@ -80,6 +81,11 @@ try {
     }
     if ($targetId === $user['user_id'] && ($d['role_id'] !== ROLE_ADMIN || !$d['is_active'])) {
         fail('You cannot change your own role or deactivate yourself.');
+    }
+
+    if ($existing && (int)$existing['is_active'] === 1 && ((int)$existing['role_id'] !== $d['role_id'] || !$d['is_active'])
+        && ($reason = $am->reviewerStillNeeded($targetId, (int)$existing['role_id']))) {
+        fail($reason);
     }
 
     $am->saveUser($targetId, $d);

@@ -14,6 +14,9 @@ if (!$user) {
 if ($user['role_id'] === ROLE_HEAD) {
     json_out(['success' => false, 'message' => 'The Head of Operations reviews purchase requests and cannot submit them.'], 403);
 }
+if ($user['role_id'] === ROLE_ADMIN) {
+    json_out(['success' => false, 'message' => 'The Administrator manages the system and cannot submit purchase requests.'], 403);
+}
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Allow: POST');
     json_out(['success' => false, 'message' => 'Method not allowed.'], 405);

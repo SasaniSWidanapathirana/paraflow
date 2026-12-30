@@ -66,6 +66,12 @@ try {
 
     if (!$active && $am->otherActiveSteps($workflowId, (int)$stepId) === 0) $fail('A workflow needs at least one active step.');
 
+    // Finance controls the money: every workflow keeps one Finance step that always applies
+    $isFinance = $active && $roleId === ROLE_FINANCE && $condition === null;
+    if (!$isFinance && !$am->hasOtherFinanceStep($workflowId, (int)$stepId)) {
+        $fail('Every request must go to Finance. Keep one active Finance Officer step that always applies.');
+    }
+
     // Open requests must keep their route: if there are any, change a new version of the workflow instead
     db()->beginTransaction();
     if ($am->openRequests($workflowId) > 0) {

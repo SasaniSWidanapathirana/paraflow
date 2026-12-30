@@ -51,9 +51,8 @@ try {
         $stored = $requests->medicalDetails((int)$id);
         $sameBucket = ($stored['claim_subtype'] ?? null) === $data['claim_subtype']
             && substr((string)($stored['treatment_date'] ?? ''), 0, 4) === substr($data['treatment_date'], 0, 4);
-        $model->checkBenefit($user['user_id'], $data, $rule, $sameBucket ? (float)$stored['claim_amount'] : 0.0);
         $receipt = inspect_upload($_FILES['receipt'] ?? null);
-        $cycle = $model->resubmit($user['user_id'], $request, $data, $receipt, $note);
+        $cycle = $model->resubmit($user['user_id'], $request, $data, $receipt, $note, $rule, $sameBucket ? (float)$stored['claim_amount'] : 0.0);
     } else {
         $data = [
             'category_id'   => (int)($_POST['category_id'] ?? 0),

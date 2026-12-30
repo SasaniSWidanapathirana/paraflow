@@ -146,10 +146,10 @@ final class RequestModel
         return $row;
     }
 
-    /** Owner may cancel only while the request is In Review. */
+    /** Owner may cancel until the final decision: while In Review, or Returned for correction. */
     public function canCancel(array $user, array $request): bool
     {
-        return (int)$request['submitted_by'] === $user['user_id'] && $request['status'] === 'In Review';
+        return (int)$request['submitted_by'] === $user['user_id'] && in_array($request['status'], ['In Review', 'Returned'], true);
     }
 
     /* ---------- lists ---------- */
@@ -266,6 +266,17 @@ final class RequestModel
     public function activeBenefitRule(): ?array
     {
         return $this->one('SELECT * FROM medical_benefit_rules WHERE is_active = 1 AND effective_from <= CURDATE() ORDER BY effective_from DESC LIMIT 1');
+    }
+
+    /** Other live claims by the same employee with the same treatment date and amount (possible duplicates). */
+    public function similarClaims(int $requestId, int $userId, string $treatmentDate, mixed $amount): array
+    {
+        return array_column($this->all(
+            "SELECT r.reference_no FROM requests r JOIN medical_claims mc ON mc.request_id = r.request_id
+             WHERE r.submitted_by = ? AND r.request_id <> ? AND mc.treatment_date = ? AND mc.claim_amount = ?
+               AND r.status IN ('In Review', 'Returned', 'Approved') ORDER BY r.request_id",
+            [$userId, $requestId, $treatmentDate, $amount]
+        ), 'reference_no');
     }
 
     /** Medical benefit use this year: approved (eligible amount) and still pending. Optionally for one sub type. */

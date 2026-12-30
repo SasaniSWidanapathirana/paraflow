@@ -137,6 +137,11 @@
       document.getElementById('cAnnual').readOnly = !!data.cLocked;
       document.getElementById('cLockedNote').hidden = !data.cLocked;
     }
+    // Medical benefit rule: limits and start date are read-only once there are claims this year
+    if ('rLocked' in data) {
+      ['rHospital', 'rOpd', 'rFrom'].forEach(id => { document.getElementById(id).readOnly = !!data.rLocked; });
+      document.getElementById('rLockedNote').hidden = !data.rLocked;
+    }
   }, true);
 
   // Workflow step editor: show condition inputs only when a condition is used
